@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#FFFFFF">
+    <meta
+      name="description"
+      content="Curated directory of Vienna fitness clubs, boutique Pilates and yoga studios, Austrian job boards, small adverts, and sports unions."
+    >
+    <title>Clubs &amp; Sources — Job Hub Vienna</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./clubs.css?v=1">
+    <script src="../header.js?v=1" defer></script>
+    <script src="./clubs.js?v=1" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="../" aria-label="Job Hub Vienna home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <defs>
+                <linearGradient id="rg-c" x1="6" y1="6" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#8F4B57"/>
+                  <stop offset="50%" stop-color="#B76E79"/>
+                  <stop offset="100%" stop-color="#DFB0A3"/>
+                </linearGradient>
+              </defs>
+              <rect width="40" height="40" rx="20" fill="#FFFFFF"/>
+              <circle cx="20" cy="20" r="18.5" stroke="#E9C5B5" stroke-width="1"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(-32 20 20)" stroke="url(#rg-c)" stroke-width="1.6"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(32 20 20)" stroke="#D9A197" stroke-width="1.4"/>
+              <circle cx="20" cy="20" r="3.4" fill="#8F4B57"/>
+            </svg>
+          </span>
+          <span class="brand-name">job<span>hub</span></span>
+        </a>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <a href="../jobs/">Live Jobs</a>
+          <a href="./" aria-current="page">Clubs &amp; Sources</a>
+          <a href="../mission/">Our Mission</a>
+          <a href="../#focus-areas">Focus Areas</a>
+          <a href="../#pillars">Role Taxonomy</a>
+        </nav>
+        <a class="header-cta" href="../jobs/">Live Jobs <span aria-hidden="true">→</span></a>
+      </div>
+    </header>
+
+    <main id="main" class="shell">
+      <section class="jobs-hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> Verified Source Directory</p>
+          <h1 id="page-title">Vienna clubs &amp;<br><em>job sources.</em></h1>
+          <p class="hero-lede">Direct career portals, boutique Pilates &amp; yoga studios, major Austrian job boards, classifieds, and university sports associations.</p>
+          <p class="hero-description">Use this directory directly for speculative applications (Spontanbewerbung) or explore how each channel feeds into our automated collectors.</p>
+        </div>
+        <aside class="editorial-card" aria-label="Direct outreach tip">
+          <span class="editorial-star" aria-hidden="true">◈</span>
+          <p class="editorial-kicker">Insider tip</p>
+          <h2>Direct beats<br><em>generic boards.</em></h2>
+          <p>In Vienna, many boutique Reformer Pilates, yoga, and premium club PT openings are filled via direct outreach before reaching public job portals.</p>
+          <span class="editorial-index">JOB HUB VIENNA / DIRECTORY</span>
+        </aside>
+      </section>
+
+      <section class="feed-section" id="directory" aria-labelledby="directory-title">
+        <div class="feed-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Curated Registry</p>
+            <h2 id="directory-title">Clubs, studios &amp; <em>portals.</em></h2>
+          </div>
+          <p id="clubs-freshness" class="feed-freshness">Loading directory...</p>
+        </div>
+
+        <div class="filter-bar clubs-filter-bar" aria-label="Filter clubs and job sources">
+          <div class="filter-row-split">
+            <div class="filter-group">
+              <span class="filter-label">Source Type</span>
+              <div class="filter-options" role="group" aria-label="Club or source type">
+                <button class="filter-button is-active" type="button" data-type="all" aria-pressed="true">All</button>
+                <button class="filter-button" type="button" data-type="club_direct" aria-pressed="false">Premium Clubs</button>
+                <button class="filter-button" type="button" data-type="boutique_studio" aria-pressed="false">Boutique Studios</button>
+                <button class="filter-button" type="button" data-type="job_board" aria-pressed="false">Job Boards</button>
+                <button class="filter-button" type="button" data-type="small_advert" aria-pressed="false">Small Adverts &amp; Unions</button>
+              </div>
+            </div>
+            <input id="clubs-search" class="search-input" type="search" placeholder="Search Holmes Place, Pilates, karriere.at..." aria-label="Search clubs and sources">
+          </div>
+        </div>
+
+        <p class="sr-only" id="clubs-status" aria-live="polite" aria-atomic="true"></p>
+        <div class="job-list" id="clubs-list" aria-live="polite" aria-busy="true">
+          <div class="feed-message">
+            <p class="eyebrow">Directory</p>
+            <h3>Loading Vienna clubs and job sources.</h3>
+            <p>Direct career links will appear here.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="jobs-disclaimer" aria-label="Directory contributions note">
+        <span aria-hidden="true">◈</span>
+        <p>Know an English-friendly Vienna gym, CrossFit box, Pilates studio, or local board we should track? Open a pull request or check our source registry plan in <a href="https://github.com/knightkalman/job-hub/tree/main/plan" target="_blank" rel="noopener noreferrer"><code>/plan/</code></a>.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-main">
+        <a class="brand footer-brand" href="../" aria-label="Job Hub Vienna home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <defs>
+                <linearGradient id="rg-cf" x1="6" y1="6" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#8F4B57"/>
+                  <stop offset="50%" stop-color="#B76E79"/>
+                  <stop offset="100%" stop-color="#DFB0A3"/>
+                </linearGradient>
+              </defs>
+              <rect width="40" height="40" rx="20" fill="#FFFFFF"/>
+              <circle cx="20" cy="20" r="18.5" stroke="#E9C5B5" stroke-width="1"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(-32 20 20)" stroke="url(#rg-cf)" stroke-width="1.6"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(32 20 20)" stroke="#D9A197" stroke-width="1.4"/>
+              <circle cx="20" cy="20" r="3.4" fill="#8F4B57"/>
+            </svg>
+          </span>
+          <span class="brand-name">job<span>hub</span></span>
+        </a>
+        <div class="footer-links">
+          <a href="../">Home</a>
+          <a href="../jobs/">Live Jobs</a>
+          <a href="../mission/">Our Mission</a>
+          <a href="https://github.com/knightkalman/job-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

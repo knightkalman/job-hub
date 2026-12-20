@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "publication_status": "pending_collector_setup",
+  "generated_at": "2026-12-20T19:52:07Z",
+  "last_successful_collection": null,
+  "collection_status": "not_yet_run",
+  "sources_succeeded": 0,
+  "sources_total": 0,
+  "source_results": [],
+  "items": []
+}

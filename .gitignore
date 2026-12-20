@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+.env.*
+.job-hub-state/
+jobs/permitted-content.json
+jobs/private-audit.jsonl
+jobs/enriched-private.json

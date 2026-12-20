@@ -1,0 +1,41 @@
+@import url("../jobs/jobs.css");
+
+.clubs-filter-bar {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.club-type-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: var(--bg-tint);
+  border: 1px solid rgba(183, 110, 121, 0.34);
+  color: var(--rose-gold-deep);
+}
+
+.club-type-badge[data-type="boutique_studio"] {
+  background: #fff7f4;
+  border-color: rgba(183, 110, 121, 0.45);
+}
+
+.club-type-badge[data-type="job_board"] {
+  background: #ffffff;
+  border-color: rgba(122, 104, 109, 0.32);
+  color: var(--text-secondary);
+}
+
+.club-type-badge[data-type="small_advert"] {
+  background: var(--status-live-bg);
+  border-color: var(--status-live-border);
+  color: var(--status-live);
+}
+
+.club-note {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin: 0.5rem 0 0;
+  line-height: 1.5;
+}

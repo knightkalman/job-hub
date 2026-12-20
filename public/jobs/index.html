@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#FFFFFF">
+    <meta
+      name="description"
+      content="Live directory of English-only fitness, personal trainer, Pilates, yoga, CrossFit, and wellness job postings in Vienna, Austria."
+    >
+    <title>Live Jobs — Job Hub Vienna</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./jobs.css?v=1">
+    <script src="../header.js?v=1" defer></script>
+    <script src="./jobs.js?v=1" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="../" aria-label="Job Hub Vienna home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <defs>
+                <linearGradient id="rg-j" x1="6" y1="6" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#8F4B57"/>
+                  <stop offset="50%" stop-color="#B76E79"/>
+                  <stop offset="100%" stop-color="#DFB0A3"/>
+                </linearGradient>
+              </defs>
+              <rect width="40" height="40" rx="20" fill="#FFFFFF"/>
+              <circle cx="20" cy="20" r="18.5" stroke="#E9C5B5" stroke-width="1"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(-32 20 20)" stroke="url(#rg-j)" stroke-width="1.6"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(32 20 20)" stroke="#D9A197" stroke-width="1.4"/>
+              <circle cx="20" cy="20" r="3.4" fill="#8F4B57"/>
+            </svg>
+          </span>
+          <span class="brand-name">job<span>hub</span></span>
+        </a>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <a href="./" aria-current="page">Live Jobs</a>
+          <a href="../clubs/">Clubs &amp; Sources</a>
+          <a href="../mission/">Our Mission</a>
+          <a href="../#focus-areas">Focus Areas</a>
+          <a href="../#pillars">Role Taxonomy</a>
+        </nav>
+        <a class="header-cta" href="../clubs/">Clubs &amp; Sources <span aria-hidden="true">→</span></a>
+      </div>
+    </header>
+
+    <main id="main" class="shell">
+      <section class="jobs-hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> Job Hub Vienna Board</p>
+          <h1 id="page-title">English fitness,<br><em>in Vienna.</em></h1>
+          <p class="hero-lede">Personal trainers, group coaches, Pilates &amp; yoga teachers, CrossFit coaches, and studio roles — all strictly English-language and Vienna-based.</p>
+          <p class="hero-description">Every listing links straight to its original employer, job board, small advert, or official club career page once the automated collectors in <code>/plan/</code> are enabled.</p>
+        </div>
+        <aside class="editorial-card" aria-label="Quality standard">
+          <span class="editorial-star" aria-hidden="true">◈</span>
+          <p class="editorial-kicker">Quality standard</p>
+          <h2>English only.<br><em>Vienna only.</em></h2>
+          <p>Zero German-mandatory ads, zero non-fitness "English trainer" spam, zero fabricated placeholder postings.</p>
+          <span class="editorial-index">JOB HUB VIENNA / LIVE FEED</span>
+        </aside>
+      </section>
+
+      <section class="feed-section" id="latest" aria-labelledby="latest-title">
+        <div class="feed-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> Verified Listings</p>
+            <h2 id="latest-title">Open <em>opportunities.</em></h2>
+          </div>
+          <p id="feed-freshness" class="feed-freshness">Feed status: loading listings.</p>
+        </div>
+
+        <div class="filter-bar jobs-filter-bar" aria-label="Filter jobs by role, channel, and keyword">
+          <div class="filter-group">
+            <span class="filter-label">Role</span>
+            <div class="filter-options" role="group" aria-label="Fitness role category">
+              <button class="filter-button is-active" type="button" data-category="all" aria-pressed="true">All Roles</button>
+              <button class="filter-button" type="button" data-category="personal_training" aria-pressed="false">Personal Training</button>
+              <button class="filter-button" type="button" data-category="group_studio" aria-pressed="false">Group &amp; Studio</button>
+              <button class="filter-button" type="button" data-category="pilates_yoga" aria-pressed="false">Pilates &amp; Yoga</button>
+              <button class="filter-button" type="button" data-category="crossfit_functional" aria-pressed="false">CrossFit &amp; Functional</button>
+              <button class="filter-button" type="button" data-category="club_wellness" aria-pressed="false">Club &amp; Wellness</button>
+            </div>
+          </div>
+
+          <div class="filter-row-split">
+            <div class="filter-group">
+              <span class="filter-label">Channel</span>
+              <div class="filter-options" role="group" aria-label="Source channel">
+                <button class="filter-button is-active" type="button" data-channel="all" aria-pressed="true">All Sources</button>
+                <button class="filter-button" type="button" data-channel="job_board" aria-pressed="false">Job Boards</button>
+                <button class="filter-button" type="button" data-channel="club_direct" aria-pressed="false">Clubs &amp; Studios</button>
+                <button class="filter-button" type="button" data-channel="small_advert" aria-pressed="false">Small Adverts</button>
+                <button class="filter-button" type="button" data-channel="search_engine" aria-pressed="false">Web Search</button>
+              </div>
+            </div>
+            <input id="jobs-search" class="search-input" type="search" placeholder="Search trainer, Pilates, 1010, Holmes Place..." aria-label="Search Vienna fitness jobs">
+          </div>
+        </div>
+
+        <p class="sr-only" id="filter-status" aria-live="polite" aria-atomic="true"></p>
+        <div class="job-list" id="job-list" aria-live="polite" aria-busy="true">
+          <div class="feed-message">
+            <p class="eyebrow">Job feed</p>
+            <h3>Loading Vienna fitness openings.</h3>
+            <p>Verified English-language postings will appear here.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="category-guide" aria-labelledby="guide-title">
+        <div class="guide-heading">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> How Filtering Works</p>
+          <h2 id="guide-title">Four source channels.<br><em>Three strict gates.</em></h2>
+        </div>
+        <div class="guide-grid">
+          <article><span class="guide-number">01</span><h3>Job Websites &amp; APIs</h3><p>Adzuna Austria, Jooble, Google Jobs (karriere.at, StepStone, Indeed, hokify, AMS), and expat boards.</p></article>
+          <article><span class="guide-number">02</span><h3>Direct Clubs &amp; Studios</h3><p>Holmes Place, John Harris, boutique Pilates/yoga studios, CrossFit boxes, hotel spas, and USI/SPORTUNION.</p></article>
+          <article><span class="guide-number">03</span><h3>Small Adverts &amp; Boards</h3><p>Willhaben Jobs, campus boards, cover/subbing notices, rent-a-spot PT spaces, and PR submissions.</p></article>
+          <article><span class="guide-number">04</span><h3>Web Search Sweeps</h3><p>Budgeted search-engine queries surfacing unlisted career pages and public ATS boards across Vienna.</p></article>
+        </div>
+      </section>
+
+      <section class="jobs-disclaimer" aria-label="Direct source and privacy note">
+        <span aria-hidden="true">◈</span>
+        <p>Job Hub Vienna never stores personal phone numbers or private email addresses from small adverts. Every role links straight to its original source URL. Ready to turn on automated collection? Follow the step-by-step plan in <a href="https://github.com/knightkalman/job-hub/tree/main/plan" target="_blank" rel="noopener noreferrer"><code>/plan/</code></a>.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-main">
+        <a class="brand footer-brand" href="../" aria-label="Job Hub Vienna home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <defs>
+                <linearGradient id="rg-jf" x1="6" y1="6" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#8F4B57"/>
+                  <stop offset="50%" stop-color="#B76E79"/>
+                  <stop offset="100%" stop-color="#DFB0A3"/>
+                </linearGradient>
+              </defs>
+              <rect width="40" height="40" rx="20" fill="#FFFFFF"/>
+              <circle cx="20" cy="20" r="18.5" stroke="#E9C5B5" stroke-width="1"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(-32 20 20)" stroke="url(#rg-jf)" stroke-width="1.6"/>
+              <ellipse cx="20" cy="20" rx="12.5" ry="5.2" transform="rotate(32 20 20)" stroke="#D9A197" stroke-width="1.4"/>
+              <circle cx="20" cy="20" r="3.4" fill="#8F4B57"/>
+            </svg>
+          </span>
+          <span class="brand-name">job<span>hub</span></span>
+        </a>
+        <div class="footer-links">
+          <a href="../">Home</a>
+          <a href="../clubs/">Clubs &amp; Sources</a>
+          <a href="../mission/">Our Mission</a>
+          <a href="https://github.com/knightkalman/job-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

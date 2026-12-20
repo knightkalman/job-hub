@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="bg-sm" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#FCF4F2"/>
+      <stop offset="100%" stop-color="#F5E3DE"/>
+    </linearGradient>
+    <linearGradient id="rg-sm" x1="160" y1="80" x2="640" y2="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8F4B57"/>
+      <stop offset="52%" stop-color="#B76E79"/>
+      <stop offset="100%" stop-color="#E7C2B4"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg-sm)"/>
+  <circle cx="200" cy="110" r="185" fill="#F2DBD3" opacity="0.45"/>
+  <circle cx="620" cy="340" r="175" fill="#E9C5B5" opacity="0.35"/>
+  <!-- Graceful studio orbital rings (Pilates, Yoga & Flow) -->
+  <ellipse cx="400" cy="218" rx="220" ry="74" transform="rotate(-14 400 218)" stroke="url(#rg-sm)" stroke-width="2"/>
+  <ellipse cx="400" cy="218" rx="220" ry="74" transform="rotate(14 400 218)" stroke="#D9A197" stroke-width="1.6"/>
+  <ellipse cx="400" cy="218" rx="156" ry="52" stroke="#B76E79" stroke-width="1.3" stroke-dasharray="5 6"/>
+  <circle cx="400" cy="218" r="78" fill="#FFFFFF" fill-opacity="0.88" stroke="url(#rg-sm)" stroke-width="2.4"/>
+  <!-- Lotus / balance arcs -->
+  <path d="M400 162 C424 188 424 226 400 256 C376 226 376 188 400 162 Z" fill="url(#rg-sm)" opacity="0.22" stroke="#8F4B57" stroke-width="1.8"/>
+  <path d="M400 254 C368 242 346 218 346 190 C372 198 390 218 400 254 Z" fill="#D9A197" fill-opacity="0.24" stroke="#B76E79" stroke-width="1.6"/>
+  <path d="M400 254 C432 242 454 218 454 190 C428 198 410 218 400 254 Z" fill="#D9A197" fill-opacity="0.24" stroke="#B76E79" stroke-width="1.6"/>
+  <!-- Subtle flowing mat curve -->
+  <path d="M135 322 C245 292 318 348 400 322 C482 296 555 348 665 316" stroke="url(#rg-sm)" stroke-width="2.2" stroke-linecap="round" opacity="0.72"/>
+  <circle cx="212" cy="182" r="5" fill="#B76E79"/>
+  <circle cx="592" cy="176" r="5" fill="#8F4B57"/>
+  <circle cx="400" cy="140" r="4" fill="#D9A197"/>
+  <text x="400" y="405" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" letter-spacing="4" fill="#8F4B57" font-weight="600">PILATES · YOGA · GROUP MOVEMENT</text>
+</svg>
