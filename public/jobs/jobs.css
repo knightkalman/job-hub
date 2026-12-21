@@ -215,6 +215,85 @@
   box-shadow: 0 0 0 3px rgba(183, 110, 121, 0.15);
 }
 
+.filter-row-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.2rem;
+  align-items: center;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.filter-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-select {
+  background: #ffffff;
+  border: 1px solid rgba(183, 110, 121, 0.34);
+  border-radius: 999px;
+  padding: 0.42rem 0.9rem;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.filter-select:focus {
+  border-color: var(--rose-gold-deep);
+  box-shadow: 0 0 0 3px rgba(183, 110, 121, 0.15);
+}
+
+.feed-banners {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+
+.feed-banners[hidden] {
+  display: none;
+}
+
+.feed-banner {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tint);
+  border: 1px solid rgba(183, 110, 121, 0.35);
+  color: var(--rose-gold-deep);
+  font-size: 0.86rem;
+}
+
+.job-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-top: 0.45rem;
+}
+
+.job-alt-sources {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+  align-items: center;
+}
+
+.job-alt-sources a {
+  color: var(--rose-gold-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .filter-select {
+    font-size: 16px;
+  }
+}
+
 .job-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));

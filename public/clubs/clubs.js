@@ -12,6 +12,7 @@ const searchInput = document.querySelector("#clubs-search");
 const typeButtons = [...document.querySelectorAll("[data-type]")];
 
 let clubs = [];
+let openJobs = [];
 let selectedType = "all";
 let searchQuery = "";
 let loadError = false;
@@ -33,6 +34,26 @@ function safeSourceUrl(value) {
   } catch {
     return null;
   }
+}
+
+function hostOf(urlValue) {
+  try {
+    return new URL(urlValue).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+function countOpenRolesForClub(club) {
+  const clubHost = hostOf(club.url);
+  const nameKey = (club.name || "").toLowerCase().split(" ")[0];
+  return openJobs.filter((job) => {
+    if (clubHost && hostOf(job.source_url) === clubHost) return true;
+    if (nameKey && nameKey.length >= 4 && (job.employer || "").toLowerCase().includes(nameKey)) {
+      return true;
+    }
+    return false;
+  }).length;
 }
 
 function setMessage({ label, heading, description, foot }) {
@@ -75,11 +96,18 @@ function renderClubs() {
       const href = safeSourceUrl(club.url) || "#";
       const label = TYPE_LABELS[club.type] || club.type || "Source";
       const tags = (club.tags || []).slice(0, 4);
+      const roleCount = countOpenRolesForClub(club);
+      const roleBadge = roleCount > 0
+        ? `<a class="job-badge is-en" href="../jobs/?q=${encodeURIComponent(club.name)}">${roleCount} open ${roleCount === 1 ? "role" : "roles"}</a>`
+        : "";
       return `
         <article class="job-card">
           <div>
             <div class="job-meta-top">
-              <span class="club-type-badge" data-type="${escapeHtml(club.type || "club_direct")}">${escapeHtml(label)}</span>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+                <span class="club-type-badge" data-type="${escapeHtml(club.type || "club_direct")}">${escapeHtml(label)}</span>
+                ${roleBadge}
+              </div>
               <span class="job-date">${escapeHtml(club.district || "Vienna")}</span>
             </div>
             <h3 class="job-title">
@@ -99,10 +127,17 @@ function renderClubs() {
 
 async function loadClubs() {
   try {
-    const res = await fetch("./clubs.json");
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const [clubsRes, jobsRes] = await Promise.all([
+      fetch("./clubs.json"),
+      fetch("../jobs/jobs.json").catch(() => null),
+    ]);
+    if (!clubsRes.ok) throw new Error(`HTTP ${clubsRes.status}`);
+    const data = await clubsRes.json();
     clubs = Array.isArray(data.items) ? data.items : [];
+    if (jobsRes && jobsRes.ok) {
+      const jobsData = await jobsRes.json();
+      openJobs = Array.isArray(jobsData.items) ? jobsData.items : [];
+    }
     clubsFreshness.textContent = `${clubs.length} verified sources · Updated ${data.updated_at || "Dec 2026"}`;
     clubsFreshness.classList.add("is-live");
     clubsList.setAttribute("aria-busy", "false");

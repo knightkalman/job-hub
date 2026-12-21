@@ -108,11 +108,14 @@ async function loadHomePreviews() {
       }
       if (jobsContainer) {
         if (!items.length) {
+          const checkedNote = data.last_successful_collection
+            ? `Last checked ${new Date(data.last_successful_collection).toUTCString()} (${data.sources_succeeded}/${data.sources_total} active sources). Zero-fabrication guarantee: listings appear only when verified English fitness roles in Vienna are open.`
+            : "Once scheduled collectors run, verified English fitness roles in Vienna will appear here automatically.";
           jobsContainer.innerHTML = `
             <div class="live-empty-box">
-              <strong>Live collectors are queued next.</strong>
-              Job Hub Vienna is scaffolded with zero fake listings. Once Steps 1–4 of the implementation plan are enabled, verified English fitness roles in Vienna will appear here automatically.
-              <div><a href="https://github.com/knightkalman/job-hub/tree/main/plan" target="_blank" rel="noopener noreferrer">View implementation plan →</a></div>
+              <strong>${data.last_successful_collection ? "Live sources checked — no open English matches right now." : "Live collectors are queued next."}</strong>
+              ${escapeHtml(checkedNote)}
+              <div><a href="./clubs/">Browse tracked Vienna clubs &amp; boards →</a></div>
             </div>`;
         } else {
           jobsContainer.innerHTML = items

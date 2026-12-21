@@ -13,18 +13,17 @@ The seven implementation steps below are sequential and designed to be handed to
 
 ## Current implementation status
 
-- **Scaffolded now:**
-  - Repository foundation (`.gitignore`, `requirements.txt`, `requirements-ci.txt`, `README.md`).
-  - Static white & rose-gold website shell under `public/` (`/`, `/jobs/`, `/clubs/`, `/mission/`, vector artwork, responsive CSS, hide-on-scroll header, interactive area modals, and client-side filtering).
-  - Curated Vienna club, studio, job-board, classifieds, and sports-union directory in `public/clubs/clubs.json`.
-  - GitHub Pages deployment workflow in `.github/workflows/pages.yml`.
-  - Empty, honest pre-launch feed in `public/jobs/jobs.json` (`publication_status: "pending_collector_setup"`, `items: []`).
-- **Not yet implemented (Steps 01–07 below):**
-  - Versioned JSON schemas and source registries (`jobs/schemas/`, `jobs/sources_*.json`).
-  - Multi-channel collectors (job boards, direct clubs/ATS, small adverts, search engine discovery).
-  - Strict English-only, Vienna-only, and fitness-domain filtering gates plus cross-source deduplication and stale-listing expiry.
-  - Optional unattended Antigravity enrichment and verification layer.
-  - Live data publishing pipeline (`jobs/publish_metadata.py`) and scheduled GitHub Actions workflows.
+- **Implemented (Steps 1–7):**
+  - Repository foundation, versioned Draft 2020-12 JSON schemas (`jobs/schemas/`, `clubs/schemas/`), policy (`jobs/policy.md`), takedown blocklist, and `jobs/schema_utils.py`.
+  - Shared HTTP/robots/canonicalization/PII utilities (`jobs/common.py`).
+  - All 4 source-channel collectors: `jobs/collectors/job_boards.py`, `clubs.py`, `adverts.py`, and `search_discovery.py` with curated registries (`jobs/sources_*.json`), community submission template (`jobs/submissions/template.json`), GitHub Issue Form (`.github/ISSUE_TEMPLATE/submit-job.yml`), and `jobs/validate_submissions.py`.
+  - Strict verification gates (`jobs/filters/language.py`, `location.py`, `domain.py`) and cross-source deduplication & 30-day expiry (`jobs/dedupe.py`).
+  - Optional sandboxed Antigravity enrichment & deterministic safety override layer (`jobs/enricher.py`, pending maintainer API secret for live LLM calls).
+  - Atomic public feed publisher (`jobs/publish_metadata.py`) and unified CLI orchestrator (`jobs/pipeline.py`).
+  - Full white & rose-gold website (`public/`) with Role, Channel, Employment Type, Vienna District (`1010–1230`), Sort, URL deep-linking, stale/partial-run banners, and live open-role club badges across 22 verified sources.
+  - Scheduled GitHub Actions workflows (`.github/workflows/job-hub-collect.yml`, `job-hub-search-sweep.yml`, `validate-submissions.yml`, `pages.yml`), operations runbook (`docs/operations.md`), and comprehensive unit tests (`tests/`).
+- **Pending external credentials (optional):**
+  - Add `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `SERPAPI_API_KEY`, `BRAVE_SEARCH_API_KEY`, and optionally `ANTIGRAVITY_API_KEY` as repository secrets to activate Phases B–D (see [`../docs/operations.md`](../docs/operations.md)).
 
 ## End-to-end architecture
 

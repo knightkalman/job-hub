@@ -1,0 +1,117 @@
+name: Collect Vienna English fitness jobs (core)
+
+on:
+  schedule:
+    - cron: "17 5,16 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: job-hub-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CI dependencies
+        run: python -m pip install -r requirements-ci.txt
+
+      - name: Validate registries, clubs & submissions
+        run: python -m jobs.validate_submissions
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Restore latest prior state run ID
+        id: prior
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/job-hub-collect.yml/runs?status=completed&per_page=25" \
+            --jq ".workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | .id" | head -n 1)"
+          echo "run_id=${run_id}" >> "$GITHUB_OUTPUT"
+
+      - name: Download prior candidate state artifact
+        if: steps.prior.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: job-hub-state
+          path: .job-hub-state
+          run-id: ${{ steps.prior.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+
+      - name: Run core collection pipeline & publish
+        env:
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          ANTIGRAVITY_API_KEY: ${{ secrets.ANTIGRAVITY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python -m jobs.pipeline \
+            --mode core \
+            --state .job-hub-state/candidates.json \
+            --output public/jobs/jobs.json \
+            --run-id "${GITHUB_RUN_ID}" \
+            --enrich \
+            --publish
+
+      - name: Commit updated public feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- public/jobs/jobs.json; then
+            echo "Public jobs feed is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/jobs/jobs.json
+          git commit -m "Update Vienna English fitness jobs feed"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Save candidate-state artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-hub-state
+          path: .job-hub-state/candidates.json
+          if-no-files-found: warn
+          retention-days: 90

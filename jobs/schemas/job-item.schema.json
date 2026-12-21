@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Job Hub Vienna Canonical Job Item",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "item_id",
+    "dedupe_fingerprint",
+    "source_id",
+    "source_channel",
+    "source_record_id",
+    "title",
+    "employer",
+    "location_city",
+    "vienna_district",
+    "work_mode",
+    "employment_type",
+    "language_detected",
+    "language_confidence",
+    "german_requirement",
+    "role_category",
+    "tags",
+    "compensation_raw",
+    "posted_date",
+    "posted_date_precision",
+    "posted_date_raw",
+    "first_seen_at",
+    "last_seen_at",
+    "expires_at",
+    "source_url",
+    "alternate_urls",
+    "content_access_basis",
+    "snippet",
+    "summary",
+    "verification_signals",
+    "review_state",
+    "run_id",
+    "last_updated"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "item_id": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "dedupe_fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "source_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "source_channel": {
+      "enum": [
+        "job_board",
+        "club_direct",
+        "small_advert",
+        "search_engine",
+        "community_submission"
+      ]
+    },
+    "source_record_id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "employer": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "location_city": { "const": "Vienna" },
+    "vienna_district": {
+      "type": ["string", "null"],
+      "pattern": "^1(0[1-9]|1[0-9]|2[0-3])0$"
+    },
+    "work_mode": {
+      "enum": ["on_site", "hybrid", "outdoor_vienna", "mobile_client_home", "unknown"]
+    },
+    "employment_type": {
+      "enum": [
+        "full_time",
+        "part_time",
+        "freelance",
+        "rent_a_spot",
+        "subbing",
+        "internship",
+        "unknown"
+      ]
+    },
+    "language_detected": { "const": "en" },
+    "language_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "german_requirement": { "enum": ["none", "optional", "unknown"] },
+    "role_category": {
+      "enum": [
+        "personal_training",
+        "group_studio",
+        "pilates_yoga",
+        "crossfit_functional",
+        "club_wellness",
+        "sports_coaching"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,49}$"
+      }
+    },
+    "compensation_raw": { "type": ["string", "null"], "maxLength": 160 },
+    "posted_date": { "type": ["string", "null"], "format": "date" },
+    "posted_date_precision": { "enum": ["day", "month", "year", "unknown"] },
+    "posted_date_raw": { "type": ["string", "null"], "maxLength": 80 },
+    "first_seen_at": { "type": "string", "format": "date-time" },
+    "last_seen_at": { "type": "string", "format": "date-time" },
+    "expires_at": { "type": ["string", "null"], "format": "date" },
+    "source_url": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "alternate_urls": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "required": ["source_channel", "source_id", "url"],
+        "properties": {
+          "source_channel": {
+            "enum": [
+              "job_board",
+              "club_direct",
+              "small_advert",
+              "search_engine",
+              "community_submission"
+            ]
+          },
+          "source_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "url": { "type": "string", "format": "uri", "pattern": "^https://" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "content_access_basis": {
+      "enum": [
+        "public_api_metadata",
+        "public_rss_feed",
+        "public_ats_feed",
+        "public_jsonld_metadata",
+        "public_career_page_metadata",
+        "public_search_api_metadata",
+        "community_submission"
+      ]
+    },
+    "snippet": { "type": ["string", "null"], "maxLength": 500 },
+    "summary": { "type": ["string", "null"], "maxLength": 500 },
+    "verification_signals": {
+      "type": "object",
+      "required": [
+        "english_gate",
+        "vienna_gate",
+        "domain_gate",
+        "german_clause_check",
+        "http_status"
+      ],
+      "properties": {
+        "english_gate": { "const": "pass" },
+        "vienna_gate": { "const": "pass" },
+        "domain_gate": { "const": "pass" },
+        "german_clause_check": { "enum": ["pass", "unclear"] },
+        "http_status": { "type": ["integer", "null"], "minimum": 100, "maximum": 599 }
+      },
+      "additionalProperties": false
+    },
+    "review_state": {
+      "enum": ["candidate", "verified", "needs_review", "rejected", "expired"]
+    },
+    "run_id": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "last_updated": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

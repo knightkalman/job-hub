@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Job Hub Vienna Enriched Job Verification Record (Private)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "item_id",
+    "english_only_eligible",
+    "german_requirement",
+    "fitness_domain_confirmed",
+    "role_category",
+    "employment_type",
+    "vienna_district",
+    "certifications",
+    "compensation_note",
+    "summary",
+    "confidence",
+    "risk_flags",
+    "editorial_status",
+    "editorial_reasons",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "item_id": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "english_only_eligible": { "type": "boolean" },
+    "german_requirement": { "enum": ["none", "optional", "required", "unclear"] },
+    "fitness_domain_confirmed": { "type": "boolean" },
+    "role_category": {
+      "enum": [
+        "personal_training",
+        "group_studio",
+        "pilates_yoga",
+        "crossfit_functional",
+        "club_wellness",
+        "sports_coaching"
+      ]
+    },
+    "employment_type": {
+      "enum": [
+        "full_time",
+        "part_time",
+        "freelance",
+        "rent_a_spot",
+        "subbing",
+        "internship",
+        "unknown"
+      ]
+    },
+    "vienna_district": {
+      "type": ["string", "null"],
+      "pattern": "^1(0[1-9]|1[0-9]|2[0-3])0$"
+    },
+    "certifications": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 8,
+      "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+    },
+    "compensation_note": { "type": ["string", "null"], "maxLength": 120 },
+    "summary": { "type": ["string", "null"], "maxLength": 320 },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "risk_flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "mandatory_german_detected",
+          "non_fitness_trainer",
+          "mlm_or_commission_scam",
+          "vienna_us_mismatch",
+          "expired_or_placeholder",
+          "insufficient_text",
+          "pii_detected"
+        ]
+      }
+    },
+    "editorial_status": { "enum": ["verified", "needs_review", "rejected"] },
+    "editorial_reasons": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "integration",
+        "sdk_version",
+        "model",
+        "prompt_version",
+        "run_id",
+        "enriched_at",
+        "source_material_sha256"
+      ],
+      "properties": {
+        "integration": { "const": "google-antigravity-python-sdk" },
+        "sdk_version": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "prompt_version": { "type": "string", "minLength": 1 },
+        "run_id": { "type": "string", "minLength": 1 },
+        "enriched_at": { "type": "string", "format": "date-time" },
+        "source_material_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

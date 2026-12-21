@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-20",
+  "updated_at": "2026-12-21",
   "items": [
     {
       "id": "holmes-place-vienna",
       "name": "Holmes Place Vienna",
       "type": "club_direct",
       "district": "1010 / 1140 / 1200",
-      "url": "https://www.holmesplace.com/at/de/karriere",
-      "note": "International premium health & spa clubs at Börseplatz, Hütteldorf, and Millennium City; strong expat member base and freelance PT / rent-a-spot opportunities.",
+      "url": "https://www.holmesplace.at/en/career",
+      "note": "International premium health & spa clubs at Börseplatz, Hütteldorf, and Millennium City with a dedicated English career page and PT / rent-a-spot roles.",
       "tags": ["personal_training", "group_fitness", "rent_a_spot", "english_friendly"]
     },
     {
@@ -16,7 +16,7 @@
       "name": "John Harris Fitness",
       "type": "club_direct",
       "district": "1010 / 1220 & more",
-      "url": "https://www.johnharris.at/karriere/",
+      "url": "https://www.johnharris.at/de/karriere.html",
       "note": "Exclusive Austrian health club chain catering to international corporate and private members across central Vienna locations.",
       "tags": ["personal_training", "wellness", "club_host", "premium"]
     },
@@ -25,7 +25,7 @@
       "name": "Manhattan Fitness Vienna",
       "type": "club_direct",
       "district": "1190 Döbling",
-      "url": "https://manhattan.at/wien/jobs/",
+      "url": "https://manhattan.at/jobs",
       "note": "Flagship Vienna fitness and wellness club with direct job postings for trainers, group instructors, and wellness staff.",
       "tags": ["personal_training", "group_fitness", "wellness"]
     },
@@ -34,25 +34,25 @@
       "name": "Fitinn",
       "type": "club_direct",
       "district": "Vienna-wide",
-      "url": "https://karriere.fitinn.at/",
-      "note": "Major Vienna gym operator with dedicated career portal covering studio staff, trainers, and club operations.",
+      "url": "https://karriere.fitinn.at/?lang=en",
+      "note": "Major Vienna gym operator with a dedicated English career portal covering studio staff, trainers, and club operations.",
       "tags": ["gym_floor", "club_operations", "austria"]
     },
     {
       "id": "evo-fitness",
-      "name": "EVO Fitness",
+      "name": "EVO Fitness Austria",
       "type": "club_direct",
       "district": "Vienna",
-      "url": "https://www.evofitness.de/karriere",
-      "note": "Design-forward boutique gym chain serving German-speaking markets including Austria; filter openings to Vienna clubs.",
+      "url": "https://evofitness.at/de/",
+      "note": "Design-forward boutique gym chain operating in Vienna; speculative personal trainer applications are welcomed directly.",
       "tags": ["personal_training", "functional", "boutique_gym"]
     },
     {
       "id": "clever-fit",
-      "name": "Clever Fit",
+      "name": "Clever Fit Austria",
       "type": "club_direct",
       "district": "Vienna-wide",
-      "url": "https://www.clever-fit.com/de/karriere/",
+      "url": "https://www.clever-fit.com/de-AT/karriere/",
       "note": "Franchise fitness studios across Vienna recruiting floor trainers, coaches, and front-desk staff.",
       "tags": ["gym_floor", "coaching", "franchise"]
     },
@@ -61,7 +61,7 @@
       "name": "Aware Pilates Vienna",
       "type": "boutique_studio",
       "district": "1060 / 1190",
-      "url": "https://www.awarepilates.at/",
+      "url": "https://www.awarepilates.at/karriere/",
       "note": "Boutique Reformer Pilates studios in Mariahilf and Döbling that explicitly offer classes in both English and German.",
       "tags": ["reformer_pilates", "pilates", "bilingual", "english_friendly"]
     },
@@ -73,6 +73,42 @@
       "url": "https://www.ryse-movement.com/",
       "note": "Central Vienna hot Pilates, Reformer, and yoga concept recruiting studio hosts, front-of-house staff, and instructors.",
       "tags": ["reformer_pilates", "hot_pilates", "yoga", "studio_host"]
+    },
+    {
+      "id": "crossfit-vienna",
+      "name": "CrossFit Vienna",
+      "type": "boutique_studio",
+      "district": "Vienna",
+      "url": "https://www.crossfitvienna.at/",
+      "note": "Community-driven functional fitness and CrossFit box with strong international participation; check directly for L1/L2 coaching roles.",
+      "tags": ["crossfit", "functional", "strength", "english_friendly"]
+    },
+    {
+      "id": "doktor-yoga-vienna",
+      "name": "Doktor Yoga",
+      "type": "boutique_studio",
+      "district": "1010 / 1070",
+      "url": "https://www.doktoryoga.com/",
+      "note": "Popular Vienna yoga studio collective offering Vinyasa, Ashtanga, and teacher trainings across central districts.",
+      "tags": ["yoga", "studio", "vinyasa", "subbing"]
+    },
+    {
+      "id": "boulderbar-vienna",
+      "name": "boulderbar Wien",
+      "type": "boutique_studio",
+      "district": "Vienna",
+      "url": "https://boulderbar.net/jobs/",
+      "note": "Major Austrian climbing and bouldering gym chain publishing direct Vienna coaching and gym-staff openings.",
+      "tags": ["climbing", "bouldering", "sports_coaching"]
+    },
+    {
+      "id": "kletterhalle-wien",
+      "name": "Kletterhalle Wien",
+      "type": "boutique_studio",
+      "district": "1220 Donaustadt",
+      "url": "https://www.kletterhallewien.at/halle/jobs/",
+      "note": "Large Vienna climbing center listing open trainer, route-setting, and floor-staff vacancies directly.",
+      "tags": ["climbing", "sports_coaching", "fitness"]
     },
     {
       "id": "karriere-at",
@@ -111,22 +147,31 @@
       "tags": ["job_board", "aggregator", "english_friendly"]
     },
     {
-      "id": "englishjobs-at",
-      "name": "EnglishJobs.at",
+      "id": "viennajobs-at",
+      "name": "ViennaJobs.at",
       "type": "job_board",
-      "district": "Vienna / Austria",
-      "url": "https://englishjobs.at/",
-      "note": "Specialist job portal dedicated to English-speaking roles across Austria, predominantly in Vienna.",
-      "tags": ["job_board", "english_only", "expat"]
+      "district": "Vienna",
+      "url": "https://viennajobs.at/jobs",
+      "note": "Vienna-focused job portal featuring local service, wellness, hospitality, and club listings.",
+      "tags": ["job_board", "vienna", "local"]
     },
     {
       "id": "jobsinvienna",
       "name": "JobsInVienna.com",
       "type": "job_board",
       "district": "Vienna",
-      "url": "https://www.jobsinvienna.com/",
-      "note": "International career portal focused specifically on English-language employment in Vienna.",
+      "url": "https://jobsinvienna.com/jobs",
+      "note": "International career portal focused specifically on English-language and bilingual employment in Vienna.",
       "tags": ["job_board", "english_only", "vienna"]
+    },
+    {
+      "id": "workinaustria",
+      "name": "Work in Austria",
+      "type": "job_board",
+      "district": "Vienna / Austria",
+      "url": "https://www.workinaustria.com/en/",
+      "note": "Official Austrian international talent platform highlighting English-friendly employers across Austria.",
+      "tags": ["job_board", "english_only", "international"]
     },
     {
       "id": "willhaben-jobs",
@@ -136,15 +181,6 @@
       "url": "https://www.willhaben.at/jobs",
       "note": "Austria's largest classifieds platform, including Sport- & Fitnesstraining adverts, small studio calls, and PT space-rental listings.",
       "tags": ["small_advert", "classifieds", "rent_a_spot"]
-    },
-    {
-      "id": "oeh-schwarzes-brett",
-      "name": "ÖH Schwarzes Brett",
-      "type": "small_advert",
-      "district": "Vienna Universities",
-      "url": "https://www.oeh.ac.at/",
-      "note": "Austrian Student Union job & bulletin board frequently listing part-time fitness, movement, and coaching opportunities.",
-      "tags": ["small_advert", "students", "part_time"]
     },
     {
       "id": "usi-wien",

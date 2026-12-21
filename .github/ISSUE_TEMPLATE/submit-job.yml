@@ -1,0 +1,79 @@
+name: Submit an English Fitness Job in Vienna
+description: Suggest a verified English-language fitness, personal trainer, Pilates, yoga, CrossFit, or wellness role in Vienna.
+title: "[Job] "
+labels: ["job-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit an **English-language** fitness or coaching opening located in **Vienna, Austria (1010–1230)**.
+        Please do **not** include personal phone numbers, personal email addresses, or private apartment addresses.
+  - type: input
+    id: title
+    attributes:
+      label: Job title
+      placeholder: "e.g., Reformer Pilates Instructor (English classes)"
+    validations:
+      required: true
+  - type: input
+    id: employer
+    attributes:
+      label: Club / Studio / Employer
+      placeholder: "e.g., Holmes Place Vienna"
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: Official posting URL (HTTPS only)
+      placeholder: "https://..."
+    validations:
+      required: true
+  - type: dropdown
+    id: role_category
+    attributes:
+      label: Role category
+      options:
+        - personal_training
+        - group_studio
+        - pilates_yoga
+        - crossfit_functional
+        - club_wellness
+        - sports_coaching
+    validations:
+      required: true
+  - type: dropdown
+    id: employment_type
+    attributes:
+      label: Employment type
+      options:
+        - full_time
+        - part_time
+        - freelance
+        - rent_a_spot
+        - subbing
+        - internship
+        - unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: german_requirement
+    attributes:
+      label: German requirement
+      options:
+        - "none (English only)"
+        - "optional (German is a plus)"
+    validations:
+      required: true
+  - type: input
+    id: district
+    attributes:
+      label: Vienna district (postal code 1010–1230, optional)
+      placeholder: "1010"
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Short neutral description (no personal contact details)
+      placeholder: "Key requirements, schedule, certifications, or compensation if public."
+    validations:
+      required: true

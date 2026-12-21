@@ -15,10 +15,24 @@ const CHANNEL_LABELS = {
   community_submission: "Community",
 };
 
+const EMPLOYMENT_LABELS = {
+  full_time: "Full-time",
+  part_time: "Part-time",
+  freelance: "Freelance",
+  rent_a_spot: "Rent-a-Spot",
+  subbing: "Subbing / Cover",
+  internship: "Internship",
+  unknown: "",
+};
+
 const jobList = document.querySelector("#job-list");
 const feedFreshness = document.querySelector("#feed-freshness");
+const feedBanners = document.querySelector("#feed-banners");
 const filterStatus = document.querySelector("#filter-status");
 const searchInput = document.querySelector("#jobs-search");
+const typeSelect = document.querySelector("#jobs-type");
+const districtSelect = document.querySelector("#jobs-district");
+const sortSelect = document.querySelector("#jobs-sort");
 const categoryButtons = [...document.querySelectorAll("[data-category]")];
 const channelButtons = [...document.querySelectorAll("[data-channel]")];
 
@@ -27,6 +41,9 @@ let jobs = [];
 let publicationStatus = "unknown";
 let selectedCategory = params.get("category") || "all";
 let selectedChannel = params.get("channel") || "all";
+let selectedType = params.get("type") || "all";
+let selectedDistrict = params.get("district") || "all";
+let selectedSort = params.get("sort") || "posted";
 let searchQuery = params.get("q") || "";
 let feedError = false;
 
@@ -65,7 +82,20 @@ function displayDate(value, precision = "day", rawValue = null) {
   }).format(date);
 }
 
-function syncButtonStates() {
+function syncUrlParams() {
+  const next = new URLSearchParams();
+  if (selectedCategory !== "all") next.set("category", selectedCategory);
+  if (selectedChannel !== "all") next.set("channel", selectedChannel);
+  if (selectedType !== "all") next.set("type", selectedType);
+  if (selectedDistrict !== "all") next.set("district", selectedDistrict);
+  if (selectedSort !== "posted") next.set("sort", selectedSort);
+  if (searchQuery.trim()) next.set("q", searchQuery.trim());
+  const qs = next.toString();
+  const target = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  window.history.replaceState(null, "", target);
+}
+
+function syncControlStates() {
   categoryButtons.forEach((btn) => {
     const active = (btn.dataset.category || "all") === selectedCategory;
     btn.classList.toggle("is-active", active);
@@ -76,9 +106,10 @@ function syncButtonStates() {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", String(active));
   });
-  if (searchInput && searchInput.value !== searchQuery) {
-    searchInput.value = searchQuery;
-  }
+  if (searchInput && searchInput.value !== searchQuery) searchInput.value = searchQuery;
+  if (typeSelect) typeSelect.value = selectedType;
+  if (districtSelect) districtSelect.value = selectedDistrict;
+  if (sortSelect) sortSelect.value = selectedSort;
 }
 
 function setFeedMessage({ label, heading, description, foot, ctaHref, ctaLabel }) {
@@ -96,32 +127,68 @@ function setFeedMessage({ label, heading, description, foot, ctaHref, ctaLabel }
   `;
 }
 
+function matchesEmployment(item) {
+  if (selectedType === "all") return true;
+  if (selectedType === "employed") {
+    return item.employment_type === "full_time" || item.employment_type === "part_time";
+  }
+  return item.employment_type === selectedType;
+}
+
+function matchesDistrict(item) {
+  if (selectedDistrict === "all") return true;
+  if (selectedDistrict === "tba") return !item.vienna_district;
+  return item.vienna_district === selectedDistrict;
+}
+
 function renderJobs() {
   if (feedError) return;
+  syncUrlParams();
 
-  if (!jobs.length && publicationStatus === "pending_collector_setup") {
-    filterStatus.textContent = "Pre-launch scaffold: live collectors are pending setup.";
-    setFeedMessage({
-      label: "Pre-Launch Scaffold",
-      heading: "No live postings collected yet.",
-      description:
-        "Job Hub Vienna keeps this feed honestly empty until the multi-channel collectors, English-only verifier, and Vienna location filter described in /plan/ are enabled. In the meantime, browse our curated directory of Vienna clubs, boutique studios, and job boards.",
-      foot: "JOB HUB VIENNA / PENDING COLLECTOR SETUP",
-      ctaHref: "../clubs/",
-      ctaLabel: "Browse Clubs & Sources",
-    });
+  if (!jobs.length) {
+    if (publicationStatus === "pending_collector_setup") {
+      filterStatus.textContent = "Pre-launch scaffold: live collectors are pending setup.";
+      setFeedMessage({
+        label: "Pre-Launch Scaffold",
+        heading: "No live postings collected yet.",
+        description:
+          "Job Hub Vienna keeps this feed honestly empty until the automated collectors are enabled. Browse our curated directory of Vienna clubs, boutique studios, and job boards below.",
+        foot: "JOB HUB VIENNA / PENDING COLLECTOR SETUP",
+        ctaHref: "../clubs/",
+        ctaLabel: "Browse Clubs & Sources",
+      });
+    } else {
+      filterStatus.textContent = "Latest collection succeeded with zero matching English Vienna fitness postings right now.";
+      setFeedMessage({
+        label: "Live Feed Checked",
+        heading: "No eligible English Vienna fitness postings right now.",
+        description:
+          "Our active zero-secret sources were checked, and every German-only, non-Vienna, or non-fitness listing was filtered out automatically. Add API keys (Adzuna, Jooble, SerpApi, Brave) per docs/operations.md to widen coverage across job boards and web search.",
+        foot: "JOB HUB VIENNA / ZERO-FABRICATION GUARANTEE",
+        ctaHref: "../clubs/",
+        ctaLabel: "Apply Directly to Vienna Clubs",
+      });
+    }
     return;
   }
 
   const q = searchQuery.trim().toLowerCase();
-  const visible = jobs.filter((item) => {
-    const catOk = selectedCategory === "all" || item.role_category === selectedCategory;
-    const chOk = selectedChannel === "all" || item.source_channel === selectedChannel;
-    if (!catOk || !chOk) return false;
-    if (!q) return true;
-    const hay = `${item.title || ""} ${item.employer || ""} ${item.vienna_district || ""} ${item.compensation_raw || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
-    return hay.includes(q);
-  });
+  const visible = jobs
+    .filter((item) => {
+      if (selectedCategory !== "all" && item.role_category !== selectedCategory) return false;
+      if (selectedChannel !== "all" && item.source_channel !== selectedChannel) return false;
+      if (!matchesEmployment(item)) return false;
+      if (!matchesDistrict(item)) return false;
+      if (!q) return true;
+      const hay = `${item.title || ""} ${item.employer || ""} ${item.vienna_district || ""} ${item.compensation_raw || ""} ${item.summary || ""} ${item.snippet || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    })
+    .sort((a, b) => {
+      if (selectedSort === "verified") {
+        return (b.last_seen_at || "").localeCompare(a.last_seen_at || "");
+      }
+      return (b.posted_date || b.last_seen_at || "").localeCompare(a.posted_date || a.last_seen_at || "");
+    });
 
   filterStatus.textContent = `Showing ${visible.length} English fitness jobs in Vienna.`;
 
@@ -129,7 +196,7 @@ function renderJobs() {
     setFeedMessage({
       label: "No matches",
       heading: "No Vienna fitness jobs match this filter.",
-      description: "Try selecting another role category, channel, or clearing the search box.",
+      description: "Try selecting another role, channel, district, or clearing the search box.",
       foot: "JOB HUB VIENNA / JOBS",
     });
     return;
@@ -140,9 +207,19 @@ function renderJobs() {
       const href = safeSourceUrl(item.source_url) || "#";
       const catLabel = CATEGORY_LABELS[item.role_category] || item.role_category || "Fitness";
       const chLabel = CHANNEL_LABELS[item.source_channel] || item.source_channel || "Source";
+      const empLabel = EMPLOYMENT_LABELS[item.employment_type] || "";
       const dateStr = displayDate(item.posted_date, item.posted_date_precision, item.posted_date_raw);
-      const tags = (item.tags || []).slice(0, 4);
+      const tags = (item.tags || []).filter((t) => t !== "english_primary" && t !== "english_verified").slice(0, 4);
       const summary = item.summary || item.snippet || "";
+      const alts = Array.isArray(item.alternate_urls)
+        ? item.alternate_urls
+            .map((a) => {
+              const altHref = safeSourceUrl(a.url);
+              if (!altHref) return "";
+              return `<a href="${escapeHtml(altHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(CHANNEL_LABELS[a.source_channel] || a.source_id)}</a>`;
+            })
+            .filter(Boolean)
+        : [];
 
       return `
         <article class="job-card">
@@ -151,7 +228,7 @@ function renderJobs() {
               <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                 <span class="job-badge">${escapeHtml(catLabel)}</span>
                 <span class="job-badge is-channel">${escapeHtml(chLabel)}</span>
-                <span class="job-badge is-en">EN</span>
+                <span class="job-badge is-en">${item.german_requirement === "optional" ? "EN · DE opt." : "EN verified"}</span>
               </div>
               <span class="job-date">${escapeHtml(dateStr)}</span>
             </div>
@@ -161,9 +238,15 @@ function renderJobs() {
             <p class="job-employer">
               ${escapeHtml(item.employer || "Employer")}${item.vienna_district ? ` · ${escapeHtml(item.vienna_district)} Vienna` : " · Vienna"}
             </p>
+            ${(empLabel || item.compensation_raw) ? `
+              <div class="job-meta-pills">
+                ${empLabel ? `<span class="job-badge is-channel">${escapeHtml(empLabel)}</span>` : ""}
+                ${item.compensation_raw ? `<span class="job-badge">${escapeHtml(item.compensation_raw)}</span>` : ""}
+              </div>` : ""}
             ${summary ? `<p class="job-summary">${escapeHtml(summary)}</p>` : ""}
           </div>
           ${tags.length ? `<div class="job-tags">${tags.map((t) => `<span class="job-tag">#${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+          ${alts.length ? `<div class="job-alt-sources"><span>Also seen on:</span>${alts.join(" · ")}</div>` : ""}
           <a class="job-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
             View original posting <span aria-hidden="true">→</span>
           </a>
@@ -173,8 +256,31 @@ function renderJobs() {
     .join("");
 }
 
+function renderBanners(data) {
+  if (!feedBanners) return;
+  const msgs = [];
+  if (data.last_successful_collection) {
+    const ageHours = (Date.now() - Date.parse(data.last_successful_collection)) / 36e5;
+    if (Number.isFinite(ageHours) && ageHours > 48) {
+      msgs.push(`Heads up: feed data was last refreshed ${Math.floor(ageHours)} hours ago.`);
+    }
+  }
+  if (data.collection_status === "partial" && data.sources_total > data.sources_succeeded) {
+    msgs.push(
+      `Partial run: ${data.sources_succeeded}/${data.sources_total} active sources responded. Some clubs or boards may be temporarily unavailable.`
+    );
+  }
+  if (msgs.length) {
+    feedBanners.innerHTML = msgs.map((m) => `<div class="feed-banner" role="status">${escapeHtml(m)}</div>`).join("");
+    feedBanners.hidden = false;
+  } else {
+    feedBanners.hidden = true;
+    feedBanners.innerHTML = "";
+  }
+}
+
 async function loadJobs() {
-  syncButtonStates();
+  syncControlStates();
   try {
     const res = await fetch("./jobs.json");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -188,6 +294,7 @@ async function loadJobs() {
     } else {
       feedFreshness.textContent = "Pre-launch · Collectors pending setup";
     }
+    renderBanners(data);
     jobList.setAttribute("aria-busy", "false");
     renderJobs();
   } catch (err) {
@@ -206,7 +313,7 @@ async function loadJobs() {
 categoryButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     selectedCategory = btn.dataset.category || "all";
-    syncButtonStates();
+    syncControlStates();
     renderJobs();
   });
 });
@@ -214,10 +321,31 @@ categoryButtons.forEach((btn) => {
 channelButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     selectedChannel = btn.dataset.channel || "all";
-    syncButtonStates();
+    syncControlStates();
     renderJobs();
   });
 });
+
+if (typeSelect) {
+  typeSelect.addEventListener("change", (e) => {
+    selectedType = e.target.value || "all";
+    renderJobs();
+  });
+}
+
+if (districtSelect) {
+  districtSelect.addEventListener("change", (e) => {
+    selectedDistrict = e.target.value || "all";
+    renderJobs();
+  });
+}
+
+if (sortSelect) {
+  sortSelect.addEventListener("change", (e) => {
+    selectedSort = e.target.value || "posted";
+    renderJobs();
+  });
+}
 
 if (searchInput) {
   searchInput.addEventListener("input", (e) => {

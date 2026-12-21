@@ -1,11 +1,139 @@
 {
   "schema_version": 1,
-  "publication_status": "pending_collector_setup",
-  "generated_at": "2026-12-20T19:52:07Z",
-  "last_successful_collection": null,
-  "collection_status": "not_yet_run",
-  "sources_succeeded": 0,
-  "sources_total": 0,
-  "source_results": [],
+  "publication_status": "metadata_roundup",
+  "generated_at": "2026-12-21T18:47:20Z",
+  "last_successful_collection": "2026-12-21T18:47:20Z",
+  "collection_status": "success",
+  "sources_succeeded": 15,
+  "sources_total": 15,
+  "source_results": [
+    {
+      "source_id": "adzuna_at",
+      "channel": "job_board",
+      "status": "skipped_unconfigured"
+    },
+    {
+      "source_id": "jooble_at",
+      "channel": "job_board",
+      "status": "skipped_unconfigured"
+    },
+    {
+      "source_id": "serpapi_google_jobs_vienna",
+      "channel": "job_board",
+      "status": "skipped_unconfigured"
+    },
+    {
+      "source_id": "arbeitnow_public",
+      "channel": "job_board",
+      "status": "success",
+      "fetched": 300,
+      "accepted": 0
+    },
+    {
+      "source_id": "jobsinvienna_board",
+      "channel": "job_board",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "viennajobs_board",
+      "channel": "job_board",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "holmes_place_vienna_en",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "john_harris_vienna",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "fitinn_en",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "aware_pilates",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 3,
+      "accepted": 0
+    },
+    {
+      "source_id": "ryse_movement_wp",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 2,
+      "accepted": 0
+    },
+    {
+      "source_id": "boulderbar_vienna",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 5,
+      "accepted": 0
+    },
+    {
+      "source_id": "kletterhalle_wien",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "sportunion_wien",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "usi_wien",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "clever_fit_at",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 4,
+      "accepted": 0
+    },
+    {
+      "source_id": "evo_fitness_at",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "community_submissions",
+      "channel": "community_submission",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    }
+  ],
+  "channel_counts": {
+    "job_board": 0,
+    "club_direct": 0,
+    "small_advert": 0,
+    "search_engine": 0,
+    "community_submission": 0
+  },
   "items": []
 }

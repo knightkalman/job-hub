@@ -10,9 +10,9 @@
     >
     <title>Live Jobs — Job Hub Vienna</title>
     <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./jobs.css?v=1">
+    <link rel="stylesheet" href="./jobs.css?v=2">
     <script src="../header.js?v=1" defer></script>
-    <script src="./jobs.js?v=1" defer></script>
+    <script src="./jobs.js?v=2" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -85,6 +85,7 @@
               <button class="filter-button" type="button" data-category="pilates_yoga" aria-pressed="false">Pilates &amp; Yoga</button>
               <button class="filter-button" type="button" data-category="crossfit_functional" aria-pressed="false">CrossFit &amp; Functional</button>
               <button class="filter-button" type="button" data-category="club_wellness" aria-pressed="false">Club &amp; Wellness</button>
+              <button class="filter-button" type="button" data-category="sports_coaching" aria-pressed="false">Sports Coaching</button>
             </div>
           </div>
 
@@ -101,7 +102,62 @@
             </div>
             <input id="jobs-search" class="search-input" type="search" placeholder="Search trainer, Pilates, 1010, Holmes Place..." aria-label="Search Vienna fitness jobs">
           </div>
+
+          <div class="filter-row-controls">
+            <label class="filter-select-wrap">
+              <span class="filter-label">Employment</span>
+              <select id="jobs-type" class="filter-select" aria-label="Filter by employment type">
+                <option value="all">All types</option>
+                <option value="employed">Employed (Full / Part-time)</option>
+                <option value="full_time">Full-time</option>
+                <option value="part_time">Part-time</option>
+                <option value="freelance">Freelance / Contractor</option>
+                <option value="rent_a_spot">Rent-a-Spot / Space Rental</option>
+                <option value="subbing">Subbing / Cover</option>
+                <option value="internship">Internship</option>
+              </select>
+            </label>
+            <label class="filter-select-wrap">
+              <span class="filter-label">District</span>
+              <select id="jobs-district" class="filter-select" aria-label="Filter by Vienna district">
+                <option value="all">All Vienna</option>
+                <option value="1010">1010 Innere Stadt</option>
+                <option value="1020">1020 Leopoldstadt</option>
+                <option value="1030">1030 Landstraße</option>
+                <option value="1040">1040 Wieden</option>
+                <option value="1050">1050 Margareten</option>
+                <option value="1060">1060 Mariahilf</option>
+                <option value="1070">1070 Neubau</option>
+                <option value="1080">1080 Josefstadt</option>
+                <option value="1090">1090 Alsergrund</option>
+                <option value="1100">1100 Favoriten</option>
+                <option value="1110">1110 Simmering</option>
+                <option value="1120">1120 Meidling</option>
+                <option value="1130">1130 Hietzing</option>
+                <option value="1140">1140 Penzing</option>
+                <option value="1150">1150 Rudolfsheim-Fünfhaus</option>
+                <option value="1160">1160 Ottakring</option>
+                <option value="1170">1170 Hernals</option>
+                <option value="1180">1180 Währing</option>
+                <option value="1190">1190 Döbling</option>
+                <option value="1200">1200 Brigittenau</option>
+                <option value="1210">1210 Floridsdorf</option>
+                <option value="1220">1220 Donaustadt</option>
+                <option value="1230">1230 Liesing</option>
+                <option value="tba">District TBA</option>
+              </select>
+            </label>
+            <label class="filter-select-wrap">
+              <span class="filter-label">Sort</span>
+              <select id="jobs-sort" class="filter-select" aria-label="Sort job listings">
+                <option value="posted">Newest posted</option>
+                <option value="verified">Recently verified</option>
+              </select>
+            </label>
+          </div>
         </div>
+
+        <div id="feed-banners" class="feed-banners" hidden></div>
 
         <p class="sr-only" id="filter-status" aria-live="polite" aria-atomic="true"></p>
         <div class="job-list" id="job-list" aria-live="polite" aria-busy="true">

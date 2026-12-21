@@ -1,0 +1,70 @@
+{
+  "registry_version": 1,
+  "sources": [
+    {
+      "source_id": "community_submissions",
+      "name": "Direct Studio & Community Submissions",
+      "publisher": "Job Hub Vienna Community",
+      "channel": "community_submission",
+      "adapter_type": "community_submission",
+      "endpoint_url": "https://github.com/knightkalman/job-hub",
+      "allowed_domains": [],
+      "rate_limit_rpm": 60,
+      "robots_checked_date": "2026-12-21",
+      "terms_url": "https://github.com/knightkalman/job-hub",
+      "terms_notes": "Validated PR/Issue submissions from Vienna clubs, studios, and community members.",
+      "requires_secret": false,
+      "enabled": true,
+      "last_checked_date": "2026-12-21",
+      "submissions_dir": "jobs/submissions"
+    },
+    {
+      "source_id": "willhaben_jobs",
+      "name": "willhaben Jobs (Sport & Fitness)",
+      "publisher": "willhaben",
+      "channel": "small_advert",
+      "adapter_type": "disabled_reference",
+      "endpoint_url": "https://www.willhaben.at/jobs",
+      "allowed_domains": ["willhaben.at"],
+      "rate_limit_rpm": 2,
+      "robots_checked_date": "2026-12-21",
+      "terms_url": "https://www.willhaben.at/jobs",
+      "terms_notes": "No public consumer API; strict anti-bot protections. Covered via Step 4 search sweeps or manual submissions rather than scraping.",
+      "requires_secret": false,
+      "enabled": false,
+      "last_checked_date": "2026-12-21"
+    },
+    {
+      "source_id": "oeh_schwarzes_brett",
+      "name": "ÖH Schwarzes Brett",
+      "publisher": "Austrian Student Union (ÖH)",
+      "channel": "small_advert",
+      "adapter_type": "disabled_reference",
+      "endpoint_url": "https://www.oeh.ac.at/",
+      "allowed_domains": ["oeh.ac.at"],
+      "rate_limit_rpm": 2,
+      "robots_checked_date": "2026-12-21",
+      "terms_url": "https://www.oeh.ac.at/",
+      "terms_notes": "Pending public RSS/JSON feed verification; campus adverts accepted via community submissions.",
+      "requires_secret": false,
+      "enabled": false,
+      "last_checked_date": "2026-12-21"
+    },
+    {
+      "source_id": "reddit_wien",
+      "name": "Reddit r/wien Community Board",
+      "publisher": "Reddit",
+      "channel": "small_advert",
+      "adapter_type": "disabled_reference",
+      "endpoint_url": "https://www.reddit.com/r/wien/",
+      "allowed_domains": ["reddit.com"],
+      "rate_limit_rpm": 2,
+      "robots_checked_date": "2026-12-21",
+      "terms_url": "https://www.reddit.com/r/wien/",
+      "terms_notes": "Returned HTTP 403 Blocked without OAuth API credentials on 2026-12-21; disabled pending API approval.",
+      "requires_secret": false,
+      "enabled": false,
+      "last_checked_date": "2026-12-21"
+    }
+  ]
+}

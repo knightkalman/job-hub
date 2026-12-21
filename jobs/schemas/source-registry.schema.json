@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Job Hub Vienna Source Registry",
+  "type": "object",
+  "required": ["registry_version", "sources"],
+  "properties": {
+    "registry_version": { "const": 1 },
+    "query_packs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+    },
+    "blocklist_domains": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 150 }
+    },
+    "max_queries_per_run": { "type": "integer", "minimum": 1, "maximum": 50 },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "name",
+          "publisher",
+          "channel",
+          "adapter_type",
+          "endpoint_url",
+          "allowed_domains",
+          "rate_limit_rpm",
+          "robots_checked_date",
+          "terms_url",
+          "terms_notes",
+          "requires_secret",
+          "enabled",
+          "last_checked_date"
+        ],
+        "properties": {
+          "source_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "publisher": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "channel": {
+            "enum": [
+              "job_board",
+              "club_direct",
+              "small_advert",
+              "search_engine",
+              "community_submission"
+            ]
+          },
+          "adapter_type": {
+            "enum": [
+              "adzuna_at",
+              "jooble_at",
+              "serpapi_google_jobs",
+              "arbeitnow_api",
+              "rss_atom",
+              "personio_xml",
+              "greenhouse_api",
+              "lever_api",
+              "workable_api",
+              "recruitee_api",
+              "join_api",
+              "onlyfy_feed",
+              "wordpress_json",
+              "jsonld_page",
+              "html_links",
+              "json_feed",
+              "community_submission",
+              "brave_search",
+              "google_cse",
+              "tavily_search",
+              "serpapi_web",
+              "disabled_reference"
+            ]
+          },
+          "endpoint_url": { "type": ["string", "null"], "pattern": "^https://" },
+          "allowed_domains": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 150 }
+          },
+          "rate_limit_rpm": { "type": "integer", "minimum": 1, "maximum": 120 },
+          "robots_checked_date": { "type": ["string", "null"], "format": "date" },
+          "terms_url": { "type": ["string", "null"], "pattern": "^https://" },
+          "terms_notes": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "requires_secret": { "type": "boolean" },
+          "secret_env_vars": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+          },
+          "enabled": { "type": "boolean" },
+          "last_checked_date": { "type": "string", "format": "date" },
+          "default_city": { "type": ["string", "null"] },
+          "default_district": {
+            "type": ["string", "null"],
+            "pattern": "^1(0[1-9]|1[0-9]|2[0-3])0$"
+          },
+          "link_pattern": { "type": ["string", "null"], "maxLength": 300 },
+          "queries": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+          },
+          "max_queries_per_run": { "type": "integer", "minimum": 1, "maximum": 30 },
+          "max_items_per_page": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "submissions_dir": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
