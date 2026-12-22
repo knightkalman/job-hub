@@ -13,6 +13,7 @@ from jobs.common import (
     ROOT,
     CollectionError,
     Fetcher,
+    RateLimiter,
     RobotsCache,
     build_raw_listing,
     canonicalize_url,
@@ -21,12 +22,14 @@ from jobs.common import (
     fetch_bytes,
     format_jsonld_location,
     format_jsonld_salary,
+    parse_iso_date,
     redact_secrets,
     utc_now,
 )
 from jobs.schema_utils import validate_against_schema
 
 DEFAULT_SEARCH_SOURCES = ROOT / "jobs" / "sources_search.json"
+DEFAULT_MAX_VERIFICATIONS_PER_SOURCE = 30
 
 
 def _select_queries(queries: list[str], max_queries: int, now: datetime) -> list[str]:
@@ -63,7 +66,7 @@ def verify_discovered_url(
         return {
             "url": canon,
             "http_status": error.status_code,
-            "skip": error.status_code in {404, 410},
+            "skip": True,
             "reason": f"fetch_error:{error.status_code}",
         }
     html_text = raw.decode("utf-8", errors="replace")
@@ -83,7 +86,7 @@ def verify_discovered_url(
             "location_hint": format_jsonld_location(p.get("jobLocation")),
             "compensation_raw": format_jsonld_salary(p.get("baseSalary")),
             "posted_date_raw": p.get("datePosted"),
-            "expires_at": str(p.get("validThrough") or "")[:10] or None,
+            "expires_at": parse_iso_date(p.get("validThrough")),
         }
     title, desc, body = extract_html_meta(html_text)
     return {
@@ -107,6 +110,7 @@ def _fetch_provider_hits(
     *,
     env: Mapping[str, str],
     fetcher: Fetcher,
+    rate_limiter: RateLimiter | None = None,
 ) -> list[dict[str, str]]:
     adapter = source["adapter_type"]
     hits: list[dict[str, str]] = []
@@ -117,6 +121,8 @@ def _fetch_provider_hits(
         if not key:
             raise KeyError("BRAVE_SEARCH_API_KEY")
         for query in queries:
+            if rate_limiter is not None:
+                rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
             params = urllib.parse.urlencode(
                 {"q": query, "country": "AT", "search_lang": "en", "freshness": "pm", "count": 10}
             )
@@ -143,6 +149,8 @@ def _fetch_provider_hits(
         if not key or not cx:
             raise KeyError("GOOGLE_CSE_API_KEY/GOOGLE_CSE_ID")
         for query in queries:
+            if rate_limiter is not None:
+                rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
             params = urllib.parse.urlencode({"key": key, "cx": cx, "q": query, "num": 10})
             raw = fetcher(f"{source['endpoint_url']}?{params}", redact_tokens=(key, cx))
             payload = json.loads(raw.decode("utf-8"))
@@ -162,6 +170,8 @@ def _fetch_provider_hits(
         if not key:
             raise KeyError("TAVILY_API_KEY")
         for query in queries:
+            if rate_limiter is not None:
+                rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
             body = json.dumps(
                 {"api_key": key, "query": query, "search_depth": "basic", "max_results": 10}
             ).encode("utf-8")
@@ -189,6 +199,8 @@ def _fetch_provider_hits(
         if not key:
             raise KeyError("SERPAPI_API_KEY")
         for query in queries:
+            if rate_limiter is not None:
+                rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
             params = urllib.parse.urlencode(
                 {"engine": "google", "q": query, "gl": "at", "hl": "en", "num": 10, "api_key": key}
             )
@@ -218,12 +230,19 @@ def collect_search_discovery(
     fetcher: Fetcher = fetch_bytes,
     robots: RobotsCache | None = None,
     verify_pages: bool = True,
+    max_verifications_per_source: int = DEFAULT_MAX_VERIFICATIONS_PER_SOURCE,
+    rate_limiter: RateLimiter | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     registry = json.loads(sources_path.read_text(encoding="utf-8"))
     validate_against_schema(registry, "jobs/schemas/source-registry.schema.json")
     runtime_env = os.environ if env is None else env
     run_time = now or utc_now()
     robots_cache = robots or RobotsCache(fetcher)
+    limiter = (
+        rate_limiter
+        if rate_limiter is not None
+        else (RateLimiter(max_wait_seconds=1.5) if fetcher is fetch_bytes else None)
+    )
     query_packs = registry.get("query_packs", [])
     blocked_domains = tuple(registry.get("blocklist_domains", []))
     global_cap = registry.get("max_queries_per_run", 8)
@@ -238,14 +257,20 @@ def collect_search_discovery(
         cap = min(source.get("max_queries_per_run", global_cap), global_cap)
         queries = _select_queries(source.get("queries") or query_packs, cap, run_time)
         try:
-            hits = _fetch_provider_hits(source, queries, env=runtime_env, fetcher=fetcher)
+            hits = _fetch_provider_hits(
+                source, queries, env=runtime_env, fetcher=fetcher, rate_limiter=limiter
+            )
             rows: list[dict[str, Any]] = []
+            verified_count = 0
             for hit in hits:
                 try:
                     canon = canonicalize_url(hit["url"], blocked_domains=blocked_domains)
                 except CollectionError:
                     continue
                 if verify_pages:
+                    if verified_count >= max_verifications_per_source:
+                        break
+                    verified_count += 1
                     meta = verify_discovered_url(
                         canon, fetcher=fetcher, robots=robots_cache, blocked_domains=blocked_domains
                     )

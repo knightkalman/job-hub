@@ -15,13 +15,16 @@ from jobs.common import (
     ROOT,
     CollectionError,
     Fetcher,
+    RateLimiter,
     RobotsCache,
     build_raw_listing,
     canonicalize_url,
+    extract_html_meta,
     extract_jsonld_job_postings,
     fetch_bytes,
     format_jsonld_location,
     format_jsonld_salary,
+    parse_iso_date,
     redact_secrets,
     sanitize_text,
     utc_now,
@@ -32,6 +35,19 @@ DEFAULT_BOARDS_SOURCES = ROOT / "jobs" / "sources_boards.json"
 
 FITNESS_LINK_KEYWORDS = re.compile(
     r"(trainer|fitness|coach|pilates|yoga|crossfit|hyrox|gym|wellness|studio|sport|cycling|barre|instructor|swim|boxing)",
+    re.IGNORECASE,
+)
+SITEMAP_NON_FITNESS_SLUG_RE = re.compile(
+    r"(personalverrechn|personalberatung|reinigungspersonal|personal-und-fahrzeug|"
+    r"werttransport|transportbeton|entsorgung|agile-coach|scrum|sap-trainer|"
+    r"sales-trainer|english-trainer|sprachtrainer|fahrschule|video-producer|brand-growth)",
+    re.IGNORECASE,
+)
+GENERIC_NAV_LABEL_RE = re.compile(
+    r"^(?:jobs?|careers?|karriere|jobs?\s*[&+/]\s*karriere|open\s+positions?|stellen(?:angebote)?|"
+    r"apply(?:\s+now)?|jetzt\s+bewerben|read\s+more|more\s+info|mehr\s+erfahren|view\s+all|"
+    r"impressum|datenschutz|privacy(?:\s+policy)?|contact|kontakt|home|startseite|"
+    r"english|deutsch|german|en|de)$",
     re.IGNORECASE,
 )
 
@@ -56,6 +72,7 @@ def fetch_adzuna(
     env: Mapping[str, str],
     fetcher: Fetcher,
     now: datetime,
+    rate_limiter: RateLimiter | None = None,
 ) -> list[dict[str, Any]]:
     app_id = env.get("ADZUNA_APP_ID", "").strip()
     app_key = env.get("ADZUNA_APP_KEY", "").strip()
@@ -72,6 +89,8 @@ def fetch_adzuna(
     seen_ids: set[str] = set()
     secrets = (app_id, app_key)
     for query in queries:
+        if rate_limiter is not None:
+            rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
         params = urllib.parse.urlencode(
             {
                 "app_id": app_id,
@@ -130,6 +149,7 @@ def fetch_jooble(
     env: Mapping[str, str],
     fetcher: Fetcher,
     now: datetime,
+    rate_limiter: RateLimiter | None = None,
 ) -> list[dict[str, Any]]:
     api_key = env.get("JOOBLE_API_KEY", "").strip()
     if not api_key:
@@ -145,6 +165,8 @@ def fetch_jooble(
     listings: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
     for query in queries:
+        if rate_limiter is not None:
+            rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
         body = json.dumps({"keywords": query, "location": "Vienna", "page": 1}).encode("utf-8")
         raw = fetcher(
             endpoint,
@@ -192,6 +214,7 @@ def fetch_serpapi_google_jobs(
     env: Mapping[str, str],
     fetcher: Fetcher,
     now: datetime,
+    rate_limiter: RateLimiter | None = None,
 ) -> list[dict[str, Any]]:
     api_key = env.get("SERPAPI_API_KEY", "").strip()
     if not api_key:
@@ -206,6 +229,8 @@ def fetch_serpapi_google_jobs(
     listings: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for query in queries:
+        if rate_limiter is not None:
+            rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
         params = urllib.parse.urlencode(
             {
                 "engine": "google_jobs",
@@ -339,11 +364,18 @@ def fetch_rss_atom(
 
 
 def fetch_board_page(
-    source: dict[str, Any], *, fetcher: Fetcher, robots: RobotsCache
+    source: dict[str, Any],
+    *,
+    fetcher: Fetcher,
+    robots: RobotsCache,
+    rate_limiter: RateLimiter | None = None,
+    max_detail_fetches: int = 10,
 ) -> list[dict[str, Any]]:
     url = source["endpoint_url"]
     if not robots.allowed(url):
         raise CollectionError("blocked by robots.txt", status_code=403)
+    if rate_limiter is not None:
+        rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
     raw = fetcher(url)
     html_text = raw.decode("utf-8", errors="replace")
     listings: list[dict[str, Any]] = []
@@ -365,7 +397,7 @@ def fetch_board_page(
                 location_hint=format_jsonld_location(posting.get("jobLocation")),
                 compensation_raw=format_jsonld_salary(posting.get("baseSalary")),
                 posted_date_raw=posting.get("datePosted"),
-                expires_at=str(posting.get("validThrough") or "")[:10] or None,
+                expires_at=parse_iso_date(posting.get("validThrough")),
                 employment_hint=str(posting.get("employmentType") or ""),
                 default_city=source.get("default_city"),
                 http_status=200,
@@ -378,13 +410,15 @@ def fetch_board_page(
     link_re = re.compile(source["link_pattern"], re.IGNORECASE) if source.get("link_pattern") else None
     seen_hrefs: set[str] = set()
     cap = source.get("max_items_per_page", 40)
+    detail_budget = min(cap, max_detail_fetches)
+    detail_fetched = 0
     for href, label_html in re.findall(
         r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
         html_text,
         re.DOTALL | re.IGNORECASE,
     ):
         label = sanitize_text(label_html)
-        if len(label) < 6 or len(label) > 200:
+        if len(label) < 6 or len(label) > 200 or GENERIC_NAV_LABEL_RE.match(label):
             continue
         if not FITNESS_LINK_KEYWORDS.search(f"{href} {label}"):
             continue
@@ -398,22 +432,182 @@ def fetch_board_page(
         if canon in seen_hrefs or canon == canonicalize_url(url):
             continue
         seen_hrefs.add(canon)
+
+        title = label
+        employer = source["publisher"]
+        body_text = label
+        location_hint = ""
+        compensation_raw = None
+        posted_date_raw = None
+        expires_at = None
+        employment_hint = None
+        access_basis = "public_career_page_metadata"
+
+        if detail_fetched < detail_budget and robots.allowed(canon):
+            detail_fetched += 1
+            if rate_limiter is not None:
+                rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
+            try:
+                detail_raw = fetcher(canon, timeout=10, attempts=2)
+            except CollectionError as error:
+                if error.status_code in {404, 410}:
+                    continue
+                detail_raw = None
+            if detail_raw:
+                detail_html = detail_raw.decode("utf-8", errors="replace")
+                detail_postings = extract_jsonld_job_postings(detail_html)
+                if detail_postings:
+                    posting = detail_postings[0]
+                    org = posting.get("hiringOrganization") or {}
+                    emp = org.get("name") if isinstance(org, dict) else str(org or "")
+                    title = str(posting.get("title") or label)
+                    employer = str(emp or employer)
+                    body_text = str(posting.get("description") or label)
+                    location_hint = format_jsonld_location(posting.get("jobLocation"))
+                    compensation_raw = format_jsonld_salary(posting.get("baseSalary"))
+                    posted_date_raw = posting.get("datePosted")
+                    expires_at = parse_iso_date(posting.get("validThrough"))
+                    employment_hint = str(posting.get("employmentType") or "") or None
+                    access_basis = "public_jsonld_metadata"
+                else:
+                    page_title, desc, body = extract_html_meta(detail_html)
+                    if page_title and not GENERIC_NAV_LABEL_RE.match(page_title) and len(page_title) >= len(label):
+                        title = label
+                    combined_detail = f"{desc} {body}".strip()
+                    if combined_detail:
+                        body_text = combined_detail
+
         listings.append(
             build_raw_listing(
                 source_id=source["source_id"],
                 source_channel="job_board",
                 source_record_id=canon,
-                title=label,
-                employer=source["publisher"],
+                title=title,
+                employer=employer,
                 source_url=canon,
-                content_access_basis="public_career_page_metadata",
-                body_text=label,
+                content_access_basis=access_basis,
+                body_text=body_text,
+                location_hint=location_hint,
+                compensation_raw=compensation_raw,
+                posted_date_raw=posted_date_raw,
+                expires_at=expires_at,
+                employment_hint=employment_hint,
                 default_city=source.get("default_city"),
                 http_status=200,
             )
         )
         if len(listings) >= cap:
             break
+    return listings
+
+
+def fetch_sitemap_jobs(
+    source: dict[str, Any],
+    *,
+    fetcher: Fetcher,
+    robots: RobotsCache,
+    rate_limiter: RateLimiter | None = None,
+    max_detail_fetches: int = 15,
+) -> list[dict[str, Any]]:
+    """Sweep a board's XML job sitemap for fitness-related URLs and verify detail pages."""
+    url = source["endpoint_url"]
+    if not robots.allowed(url):
+        raise CollectionError("blocked by robots.txt", status_code=403)
+    if rate_limiter is not None:
+        rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
+    raw = fetcher(url)
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as error:
+        raise CollectionError(f"invalid sitemap XML: {error}") from error
+
+    link_re = re.compile(source["link_pattern"], re.IGNORECASE) if source.get("link_pattern") else None
+    cap = min(source.get("max_items_per_page", 40), max_detail_fetches)
+    seen: set[str] = set()
+    candidates: list[tuple[str, str | None]] = []
+
+    for node in root.iter():
+        if _local_name(node.tag) != "url":
+            continue
+        fields = {_local_name(child.tag): child for child in node}
+        loc_el = fields.get("loc")
+        if loc_el is None:
+            continue
+        loc = sanitize_text("".join(loc_el.itertext()))
+        if not loc:
+            continue
+        if link_re and not link_re.search(loc):
+            continue
+        if not FITNESS_LINK_KEYWORDS.search(loc) or SITEMAP_NON_FITNESS_SLUG_RE.search(loc):
+            continue
+        try:
+            canon = canonicalize_url(loc, allowed_domains=source["allowed_domains"])
+        except CollectionError:
+            continue
+        if canon in seen:
+            continue
+        seen.add(canon)
+        lastmod_el = fields.get("lastmod")
+        lastmod = sanitize_text("".join(lastmod_el.itertext())) if lastmod_el is not None else None
+        candidates.append((canon, lastmod))
+        if len(candidates) >= cap:
+            break
+
+    listings: list[dict[str, Any]] = []
+    for canon, lastmod in candidates:
+        if not robots.allowed(canon):
+            continue
+        if rate_limiter is not None:
+            rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
+        try:
+            detail_raw = fetcher(canon, timeout=10, attempts=2)
+        except CollectionError:
+            continue
+        detail_html = detail_raw.decode("utf-8", errors="replace")
+        postings = extract_jsonld_job_postings(detail_html)
+        if postings:
+            posting = postings[0]
+            org = posting.get("hiringOrganization") or {}
+            employer = org.get("name") if isinstance(org, dict) else str(org or source["publisher"])
+            listings.append(
+                build_raw_listing(
+                    source_id=source["source_id"],
+                    source_channel="job_board",
+                    source_record_id=str(posting.get("identifier") or canon),
+                    title=str(posting.get("title") or ""),
+                    employer=str(employer or source["publisher"]),
+                    source_url=canon,
+                    content_access_basis="public_jsonld_metadata",
+                    body_text=str(posting.get("description") or ""),
+                    location_hint=format_jsonld_location(posting.get("jobLocation")),
+                    compensation_raw=format_jsonld_salary(posting.get("baseSalary")),
+                    posted_date_raw=posting.get("datePosted") or lastmod,
+                    expires_at=parse_iso_date(posting.get("validThrough")),
+                    employment_hint=str(posting.get("employmentType") or ""),
+                    default_city=source.get("default_city"),
+                    http_status=200,
+                )
+            )
+        else:
+            page_title, desc, body = extract_html_meta(detail_html)
+            clean_title = re.split(r"\s*[|–—]\s*", page_title)[0].strip() if page_title else ""
+            if not clean_title:
+                continue
+            listings.append(
+                build_raw_listing(
+                    source_id=source["source_id"],
+                    source_channel="job_board",
+                    source_record_id=canon,
+                    title=clean_title,
+                    employer=source["publisher"],
+                    source_url=canon,
+                    content_access_basis="public_career_page_metadata",
+                    body_text=f"{desc} {body}".strip(),
+                    posted_date_raw=lastmod,
+                    default_city=source.get("default_city"),
+                    http_status=200,
+                )
+            )
     return listings
 
 
@@ -424,12 +618,18 @@ def collect_job_boards(
     env: Mapping[str, str] | None = None,
     fetcher: Fetcher = fetch_bytes,
     robots: RobotsCache | None = None,
+    rate_limiter: RateLimiter | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     registry = json.loads(sources_path.read_text(encoding="utf-8"))
     validate_against_schema(registry, "jobs/schemas/source-registry.schema.json")
     runtime_env = os.environ if env is None else env
     run_time = now or utc_now()
     robots_cache = robots or RobotsCache(fetcher)
+    limiter = (
+        rate_limiter
+        if rate_limiter is not None
+        else (RateLimiter(max_wait_seconds=1.5) if fetcher is fetch_bytes else None)
+    )
 
     all_listings: list[dict[str, Any]] = []
     source_results: list[dict[str, Any]] = []
@@ -440,17 +640,19 @@ def collect_job_boards(
         sid = source["source_id"]
         try:
             if adapter == "adzuna_at":
-                rows = fetch_adzuna(source, env=runtime_env, fetcher=fetcher, now=run_time)
+                rows = fetch_adzuna(source, env=runtime_env, fetcher=fetcher, now=run_time, rate_limiter=limiter)
             elif adapter == "jooble_at":
-                rows = fetch_jooble(source, env=runtime_env, fetcher=fetcher, now=run_time)
+                rows = fetch_jooble(source, env=runtime_env, fetcher=fetcher, now=run_time, rate_limiter=limiter)
             elif adapter == "serpapi_google_jobs":
-                rows = fetch_serpapi_google_jobs(source, env=runtime_env, fetcher=fetcher, now=run_time)
+                rows = fetch_serpapi_google_jobs(source, env=runtime_env, fetcher=fetcher, now=run_time, rate_limiter=limiter)
             elif adapter == "arbeitnow_api":
                 rows = fetch_arbeitnow(source, fetcher=fetcher)
             elif adapter == "rss_atom":
                 rows = fetch_rss_atom(source, fetcher=fetcher, channel="job_board")
+            elif adapter == "sitemap_xml":
+                rows = fetch_sitemap_jobs(source, fetcher=fetcher, robots=robots_cache, rate_limiter=limiter)
             elif adapter in {"html_links", "jsonld_page"}:
-                rows = fetch_board_page(source, fetcher=fetcher, robots=robots_cache)
+                rows = fetch_board_page(source, fetcher=fetcher, robots=robots_cache, rate_limiter=limiter)
             else:
                 raise CollectionError(f"unsupported job board adapter: {adapter}")
             all_listings.extend(rows)

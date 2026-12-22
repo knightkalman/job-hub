@@ -121,19 +121,81 @@ def build_public_feed(
     return feed
 
 
+def _feed_semantic_signature(feed: dict[str, Any]) -> dict[str, Any]:
+    """Compare feeds ignoring volatile run timestamps and routine last_seen_at bumps."""
+    stable_items = [
+        {k: v for k, v in item.items() if k != "last_seen_at"}
+        for item in feed.get("items", [])
+        if isinstance(item, dict)
+    ]
+    stable_sources = [
+        {
+            "source_id": src.get("source_id"),
+            "channel": src.get("channel"),
+            "status": src.get("status"),
+            "accepted": src.get("accepted"),
+        }
+        for src in feed.get("source_results", [])
+        if isinstance(src, dict)
+    ]
+    return {
+        "schema_version": feed.get("schema_version"),
+        "publication_status": feed.get("publication_status"),
+        "collection_status": feed.get("collection_status"),
+        "sources_succeeded": feed.get("sources_succeeded"),
+        "sources_total": feed.get("sources_total"),
+        "channel_counts": feed.get("channel_counts"),
+        "source_results": stable_sources,
+        "items": stable_items,
+    }
+
+
+def _within_heartbeat(
+    existing_feed: dict[str, Any],
+    now: datetime,
+    heartbeat_hours: float,
+) -> bool:
+    if heartbeat_hours <= 0:
+        return False
+    prev_ts = existing_feed.get("last_successful_collection") or existing_feed.get("generated_at")
+    if not isinstance(prev_ts, str):
+        return False
+    try:
+        prev_dt = datetime.fromisoformat(prev_ts.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    age_hours = (now - prev_dt).total_seconds() / 3600.0
+    return 0 <= age_hours < heartbeat_hours
+
+
 def publish(
     *,
     state_path: Path,
     output_path: Path,
     takedown_path: Path | None = None,
     generated_at: datetime | None = None,
+    heartbeat_hours: float | None = None,
 ) -> dict[str, Any]:
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise CollectionError(f"could not read state file: {error}") from error
     blocked_ids, _ = load_takedown_blocklist(takedown_path)
-    feed = build_public_feed(state, takedown_ids=blocked_ids, generated_at=generated_at)
+    publish_time = generated_at or datetime.now(timezone.utc)
+    feed = build_public_feed(state, takedown_ids=blocked_ids, generated_at=publish_time)
+
+    if heartbeat_hours is not None and output_path.exists():
+        try:
+            existing = json.loads(output_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            existing = None
+        if (
+            isinstance(existing, dict)
+            and _feed_semantic_signature(existing) == _feed_semantic_signature(feed)
+            and _within_heartbeat(existing, publish_time, heartbeat_hours)
+        ):
+            return existing
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_path.with_suffix(output_path.suffix + ".tmp")
     tmp_path.write_text(json.dumps(feed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -146,12 +208,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--state", type=Path, default=ROOT / ".job-hub-state" / "candidates.json")
     parser.add_argument("--output", type=Path, default=ROOT / "public" / "jobs" / "jobs.json")
     parser.add_argument("--takedown", type=Path, default=ROOT / "jobs" / "takedown_blocklist.json")
+    parser.add_argument("--heartbeat-hours", type=float, default=None)
     args = parser.parse_args(argv)
     try:
         feed = publish(
             state_path=args.state,
             output_path=args.output,
             takedown_path=args.takedown,
+            heartbeat_hours=args.heartbeat_hours,
         )
     except CollectionError as error:
         print(f"Publication failed: {error}", file=sys.stderr)

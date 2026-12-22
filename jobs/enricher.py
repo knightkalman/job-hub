@@ -253,7 +253,7 @@ async def enrich_candidates_async(
     for candidate in candidates:
         should_enrich = (
             processed < max_items
-            and candidate.get("review_state") in {"candidate", "needs_review"}
+            and candidate.get("review_state") == "candidate"
             and (
                 not candidate.get("summary")
                 or (candidate.get("verification_signals") or {}).get("german_clause_check") == "unclear"
@@ -296,7 +296,7 @@ async def enrich_candidates_async(
                 new_cand["vienna_district"] = checked["vienna_district"]
             if not new_cand.get("compensation_raw") and checked["compensation_note"]:
                 new_cand["compensation_raw"] = checked["compensation_note"]
-            if checked["german_requirement"] in {"none", "optional", "unknown"}:
+            if checked["german_requirement"] in {"none", "optional"}:
                 new_cand["german_requirement"] = checked["german_requirement"]
             if checked["editorial_status"] != "rejected" and checked["summary"]:
                 new_cand["summary"] = checked["summary"]

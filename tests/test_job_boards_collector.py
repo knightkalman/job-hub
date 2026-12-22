@@ -15,8 +15,9 @@ from jobs.collectors.job_boards import (
     fetch_jooble,
     fetch_rss_atom,
     fetch_serpapi_google_jobs,
+    fetch_sitemap_jobs,
 )
-from jobs.common import CollectionError, redact_secrets
+from jobs.common import CollectionError, RobotsCache, redact_secrets
 
 NOW = datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc)
 
@@ -178,3 +179,34 @@ class TestJobBoardsCollector(unittest.TestCase):
             listings, results = collect_job_boards(reg_path, env={}, now=NOW)
             self.assertEqual(listings, [])
             self.assertEqual(results[0]["status"], "skipped_unconfigured")
+
+    def test_sitemap_xml_sweeps_fitness_urls_and_skips_non_fitness_slugs(self) -> None:
+        sitemap = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url><loc>https://board.example/job/personalverrechner-1</loc><lastmod>2026-12-20</lastmod></url>
+          <url><loc>https://board.example/job/reformer-pilates-instructor-vienna-2</loc><lastmod>2026-12-21</lastmod></url>
+        </urlset>"""
+
+        def fake_fetch(url: str, **kw) -> bytes:
+            if url.endswith("/robots.txt"):
+                return b"User-agent: *\nAllow: /\n"
+            if url.endswith("sitemap.xml"):
+                return sitemap
+            return (
+                b"<html><head><title>Reformer Pilates Instructor | Board</title></head>"
+                b"<body><main>Join our studio in 1060 Vienna teaching English Reformer Pilates classes. No German required.</main></body></html>"
+            )
+
+        src = {
+            "source_id": "board_sitemap",
+            "publisher": "Board",
+            "endpoint_url": "https://board.example/sitemap.xml",
+            "allowed_domains": ["board.example"],
+            "link_pattern": "/job/",
+            "default_city": "Vienna",
+            "max_items_per_page": 10,
+        }
+        rows = fetch_sitemap_jobs(src, fetcher=fake_fetch, robots=RobotsCache(fake_fetch))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], "Reformer Pilates Instructor")
+        self.assertEqual(rows[0]["posted_date_raw"], "2026-12-21")

@@ -127,3 +127,24 @@ class TestEnricher(unittest.TestCase):
         self.assertEqual(stats["failed"], 1)
         self.assertEqual(out[0]["review_state"], "candidate")
         self.assertNotIn("secret_token_xyz", json.dumps(audit))
+
+    def test_needs_review_is_not_reenriched_repeatedly(self) -> None:
+        c = _candidate()
+        calls = 0
+
+        async def unclear_caller(cand, text, key, model):
+            nonlocal calls
+            calls += 1
+            return _model_reply(
+                german_requirement="unclear",
+                confidence=0.65,
+                risk_flags=["insufficient_text"],
+                editorial_status="needs_review",
+                editorial_reasons=["Unclear German clause"],
+            )
+
+        out1, _, _ = enrich_candidates([c], api_key="k", run_id="r1", caller=unclear_caller)
+        out2, _, stats2 = enrich_candidates(out1, api_key="k", run_id="r2", caller=unclear_caller)
+        self.assertEqual(calls, 1)
+        self.assertEqual(out2[0]["review_state"], "needs_review")
+        self.assertEqual(stats2["processed"], 0)

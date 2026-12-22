@@ -185,6 +185,38 @@ def write_step_summary(run: dict[str, Any], rejections: dict[str, int]) -> None:
         print(text)
 
 
+MODE_CHANNELS: dict[str, set[str]] = {
+    "core": {"job_board", "club_direct", "small_advert", "community_submission"},
+    "search": {"search_engine"},
+    "all": {"job_board", "club_direct", "small_advert", "community_submission", "search_engine"},
+}
+
+
+def _merge_source_results(
+    prior_results: list[dict[str, Any]],
+    current_results: list[dict[str, Any]],
+    *,
+    mode: str,
+) -> list[dict[str, Any]]:
+    """Preserve prior source statuses from other modes while refreshing the current mode's channels."""
+    replaced_channels = MODE_CHANNELS.get(mode, set())
+    merged: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for entry in prior_results:
+        sid = entry.get("source_id")
+        if isinstance(sid, str) and entry.get("channel") not in replaced_channels:
+            merged[sid] = dict(entry)
+            if sid not in order:
+                order.append(sid)
+    for entry in current_results:
+        sid = entry.get("source_id")
+        if isinstance(sid, str):
+            merged[sid] = dict(entry)
+            if sid not in order:
+                order.append(sid)
+    return [merged[sid] for sid in order]
+
+
 def run_pipeline(
     *,
     mode: str,
@@ -193,6 +225,7 @@ def run_pipeline(
     run_id: str,
     do_enrich: bool = False,
     do_publish: bool = False,
+    heartbeat_hours: float | None = None,
     max_enrich: int = 25,
     audit_path: Path | None = None,
     takedown_path: Path | None = None,
@@ -274,15 +307,31 @@ def run_pipeline(
 
     attempted = [s for s in source_results if s["status"] in {"success", "failed"}]
     succeeded = [s for s in attempted if s["status"] == "success"]
+    remote_attempted = [s for s in attempted if s.get("channel") != "community_submission"]
+    remote_succeeded = [s for s in remote_attempted if s["status"] == "success"]
 
     if not attempted:
         status = "skipped_unconfigured"
-    elif len(succeeded) == 0:
+    elif len(succeeded) == 0 or (remote_attempted and len(remote_succeeded) == 0):
         status = "failed"
     elif len(succeeded) < len(attempted):
         status = "partial"
     else:
         status = "success"
+
+    prior_run = state.get("latest_run") if isinstance(state.get("latest_run"), dict) else None
+    prior_source_results = (
+        prior_run.get("source_results", [])
+        if prior_run and isinstance(prior_run.get("source_results"), list)
+        else []
+    )
+    merged_source_results = (
+        _merge_source_results(prior_source_results, source_results, mode=mode)
+        if mode != "all" and prior_source_results
+        else source_results
+    )
+    merged_attempted = [s for s in merged_source_results if s["status"] in {"success", "failed"}]
+    merged_succeeded = [s for s in merged_attempted if s["status"] == "success"]
 
     active_count = sum(1 for i in merged_items if i["review_state"] not in {"rejected", "expired"})
     latest_run = {
@@ -290,9 +339,9 @@ def run_pipeline(
         "mode": mode,
         "started_at": iso_datetime(run_time),
         "status": status,
-        "sources_succeeded": len(succeeded),
-        "sources_total": len(attempted),
-        "source_results": source_results,
+        "sources_succeeded": len(merged_succeeded) if status != "failed" else len(succeeded),
+        "sources_total": len(merged_attempted) if status != "failed" else len(attempted),
+        "source_results": merged_source_results if status != "failed" else source_results,
         "active_items": active_count,
         "enrichment": enrich_stats,
     }
@@ -312,6 +361,7 @@ def run_pipeline(
             output_path=output_path,
             takedown_path=takedown_path,
             generated_at=run_time,
+            heartbeat_hours=heartbeat_hours,
         )
     return new_state, published_feed
 
@@ -325,6 +375,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID", "local"))
     parser.add_argument("--enrich", action="store_true")
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument(
+        "--heartbeat-hours",
+        type=float,
+        default=None,
+        help="Skip rewriting output when listings and status are unchanged and last publish is newer than N hours.",
+    )
     parser.add_argument("--max-enrich", type=int, default=25)
     args = parser.parse_args(argv)
 
@@ -337,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
             run_id=args.run_id,
             do_enrich=args.enrich,
             do_publish=args.publish,
+            heartbeat_hours=args.heartbeat_hours,
             max_enrich=args.max_enrich,
         )
     except CollectionError as error:

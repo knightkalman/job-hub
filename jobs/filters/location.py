@@ -47,7 +47,22 @@ OTHER_AUSTRIAN_CITIES_RE = re.compile(
 )
 
 VIENNA_WORD_RE = re.compile(r"\b(vienna|wien)\b", re.IGNORECASE)
-DISTRICT_CODE_RE = re.compile(r"\b(1(?:0[1-9]|1[0-9]|2[0-3])0)\b")
+DISTRICT_CODE_PATTERN = r"1(?:0[1-9]|1[0-9]|2[0-3])0"
+DISTRICT_CODE_RE = re.compile(rf"\b({DISTRICT_CODE_PATTERN})\b")
+CONTEXTUAL_POSTAL_RE = re.compile(
+    rf"(?:"
+    rf"(?:A-|AT-)({DISTRICT_CODE_PATTERN})\b|"
+    rf"\b({DISTRICT_CODE_PATTERN})\s*,?\s*(?:vienna|wien)\b|"
+    rf"\b(?:vienna|wien)\s*[-,/]?\s*({DISTRICT_CODE_PATTERN})\b|"
+    rf"\b(?:district|bezirk|plz|postal\s*code|zip)\s*:?\s*({DISTRICT_CODE_PATTERN})\b"
+    rf")",
+    re.IGNORECASE,
+)
+NON_POSTAL_BEFORE_RE = re.compile(r"(?:€|eur|usd|chf|\$|salary|pay|from|ab|min\.?|max\.?|approx\.?|ca\.?|over|up\s+to)\s*$", re.IGNORECASE)
+NON_POSTAL_AFTER_RE = re.compile(
+    r"^\s*(?:€|eur|usd|chf|\$|kcal|cal|m²|m2|sqm|km|kg|lbs?|cm|mm|hours?|hrs?|members?|clients?|per\b|/|gross|brutto|netto|monthly|month|year|p\.?a\.?)",
+    re.IGNORECASE,
+)
 REMOTE_ONLY_RE = re.compile(r"\b(100%\s*remote|fully\s+remote|remote\s+only|remote\s+global|worldwide\s+remote)\b", re.IGNORECASE)
 
 
@@ -59,14 +74,45 @@ class LocationResult:
     reason: str
 
 
-def _extract_district(text: str) -> str | None:
-    code_match = DISTRICT_CODE_RE.search(text)
-    if code_match:
-        return code_match.group(1)
-    low = text.casefold()
+def _first_non_currency_postal(text: str) -> str | None:
+    for match in DISTRICT_CODE_RE.finditer(text or ""):
+        before = text[max(0, match.start() - 24):match.start()]
+        after = text[match.end():match.end() + 24]
+        if NON_POSTAL_BEFORE_RE.search(before) or NON_POSTAL_AFTER_RE.search(after):
+            continue
+        return match.group(1)
+    return None
+
+
+def _extract_district(
+    title: str,
+    body_text: str = "",
+    *,
+    location_hint: str = "",
+    has_vienna_word: bool = False,
+) -> str | None:
+    # 1. Explicit postal code in dedicated location field (skip currency/metric values)
+    hint_code = _first_non_currency_postal(location_hint)
+    if hint_code:
+        return hint_code
+
+    # 2. Contextual Vienna postal code anywhere in location_hint / title / body
+    combined = f"{location_hint}\n{title}\n{body_text}"
+    ctx_match = CONTEXTUAL_POSTAL_RE.search(combined)
+    if ctx_match:
+        for grp in ctx_match.groups():
+            if grp:
+                return grp
+
+    # 3. Named Vienna district (e.g., "Neubau", "Mariahilf", "Innere Stadt")
+    low = combined.casefold()
     for code, name in VIENNA_DISTRICTS:
-        if name in low:
+        if re.search(rf"\b{re.escape(name)}\b", low):
             return code
+
+    # 4. Standalone 1010-1230 only when Vienna/Wien is already confirmed and not a salary/metric
+    if has_vienna_word:
+        return _first_non_currency_postal(f"{title}\n{body_text}")
     return None
 
 
@@ -99,8 +145,14 @@ def evaluate_location(
     if US_VIENNA_RE.search(combined):
         return LocationResult(False, None, "unknown", "us_vienna_rejected")
 
-    district = _extract_district(f"{location_hint} {title} {body_text}")
-    has_vienna = bool(VIENNA_WORD_RE.search(combined)) or district is not None
+    has_vienna_word = bool(VIENNA_WORD_RE.search(combined))
+    district = _extract_district(
+        title,
+        body_text,
+        location_hint=location_hint,
+        has_vienna_word=has_vienna_word,
+    )
+    has_vienna = has_vienna_word or district is not None
     has_other_at = bool(OTHER_AUSTRIAN_CITIES_RE.search(f"{location_hint} {title}"))
 
     if has_other_at and not has_vienna:

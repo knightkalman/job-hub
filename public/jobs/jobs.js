@@ -180,14 +180,18 @@ function renderJobs() {
       if (!matchesEmployment(item)) return false;
       if (!matchesDistrict(item)) return false;
       if (!q) return true;
-      const hay = `${item.title || ""} ${item.employer || ""} ${item.vienna_district || ""} ${item.compensation_raw || ""} ${item.summary || ""} ${item.snippet || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
+      const hay = `${item.title || ""} ${item.employer || ""} ${item.vienna_district || ""} ${item.compensation_raw || ""} ${item.summary || ""} ${item.snippet || ""} ${item.source_id || ""} ${item.source_url || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
       return hay.includes(q);
     })
     .sort((a, b) => {
       if (selectedSort === "verified") {
         return (b.last_seen_at || "").localeCompare(a.last_seen_at || "");
       }
-      return (b.posted_date || b.last_seen_at || "").localeCompare(a.posted_date || a.last_seen_at || "");
+      const dateA = a.posted_date || (a.last_seen_at || "").slice(0, 10);
+      const dateB = b.posted_date || (b.last_seen_at || "").slice(0, 10);
+      const cmp = dateB.localeCompare(dateA);
+      if (cmp !== 0) return cmp;
+      return (b.last_seen_at || "").localeCompare(a.last_seen_at || "");
     });
 
   filterStatus.textContent = `Showing ${visible.length} English fitness jobs in Vienna.`;
@@ -221,6 +225,13 @@ function renderJobs() {
             .filter(Boolean)
         : [];
 
+      const langBadge =
+        item.german_requirement === "optional"
+          ? `<span class="job-badge is-en">EN · DE opt.</span>`
+          : item.german_requirement === "none" && item.review_state !== "needs_review"
+            ? `<span class="job-badge is-en">EN · No German</span>`
+            : `<span class="job-badge is-channel">EN · DE unconfirmed</span>`;
+
       return `
         <article class="job-card">
           <div>
@@ -228,7 +239,7 @@ function renderJobs() {
               <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                 <span class="job-badge">${escapeHtml(catLabel)}</span>
                 <span class="job-badge is-channel">${escapeHtml(chLabel)}</span>
-                <span class="job-badge is-en">${item.german_requirement === "optional" ? "EN · DE opt." : "EN verified"}</span>
+                ${langBadge}
               </div>
               <span class="job-date">${escapeHtml(dateStr)}</span>
             </div>
@@ -261,7 +272,7 @@ function renderBanners(data) {
   const msgs = [];
   if (data.last_successful_collection) {
     const ageHours = (Date.now() - Date.parse(data.last_successful_collection)) / 36e5;
-    if (Number.isFinite(ageHours) && ageHours > 48) {
+    if (Number.isFinite(ageHours) && ageHours > 96) {
       msgs.push(`Heads up: feed data was last refreshed ${Math.floor(ageHours)} hours ago.`);
     }
   }

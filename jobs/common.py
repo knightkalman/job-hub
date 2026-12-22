@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import html
 import json
@@ -11,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
+import zlib
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -43,7 +45,7 @@ CHAT_LINK_RE = re.compile(
 AT_PHONE_RE = re.compile(
     r"(?<!\w)(?:(?:\+|00)43[\s./-]*\(?(?:0)?\)?[\s./-]*(?:\d[\s./-]*){6,12}|"
     r"0(?:650|660|664|670|676|677|678|680|681|686|688|699)[\s./-]*(?:\d[\s./-]*){6,9}|"
-    r"01[\s./-]*(?:\d[\s./-]*){6,9})(?!\w)"
+    r"(?!01[./-](?:0[1-9]|1[0-2])[./-](?:19|20)\d{2}(?!\d))(?:\(01\)|01)[\s/-]+(?:\d[\s/-]*){6,9})(?!\w)"
 )
 GENERIC_INTL_PHONE_RE = re.compile(r"(?<!\w)\+\d{1,3}[\s./-](?:\d[\s./-]*){7,13}(?!\w)")
 APARTMENT_RE = re.compile(
@@ -52,6 +54,12 @@ APARTMENT_RE = re.compile(
 SCRIPT_STYLE_RE = re.compile(
     r"<(script|style|noscript)[^>]*>.*?</\1>", re.DOTALL | re.IGNORECASE
 )
+CHROME_SECTION_RE = re.compile(
+    r"<(header|nav|footer|aside)[^>]*>.*?</\1>", re.DOTALL | re.IGNORECASE
+)
+MAIN_TAG_RE = re.compile(r"<main[^>]*>(.*?)</main>", re.DOTALL | re.IGNORECASE)
+ARTICLE_TAG_RE = re.compile(r"<article[^>]*>(.*?)</article>", re.DOTALL | re.IGNORECASE)
+H1_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.DOTALL | re.IGNORECASE)
 TAG_RE = re.compile(r"<[^>]+>")
 JSONLD_RE = re.compile(
     r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
@@ -138,6 +146,7 @@ def contains_pii(text: str | None) -> bool:
         or CHAT_LINK_RE.search(text)
         or AT_PHONE_RE.search(text)
         or GENERIC_INTL_PHONE_RE.search(text)
+        or APARTMENT_RE.search(text)
     )
 
 
@@ -261,6 +270,71 @@ def parse_posted_date(
     return None, "unknown", raw_label
 
 
+def parse_iso_date(raw_date: Any) -> str | None:
+    """Return a validated YYYY-MM-DD date string or None if missing/malformed."""
+    if raw_date is None:
+        return None
+    text = str(raw_date).strip()
+    if not text:
+        return None
+    prefix = text[:10]
+    try:
+        return date.fromisoformat(prefix).isoformat()
+    except ValueError:
+        iso_val, precision, _ = parse_posted_date(text)
+        return iso_val if precision == "day" else None
+
+
+class RateLimiter:
+    """Simple per-source request pacer honoring registry rate_limit_rpm values."""
+
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        sleep_fn: Callable[[float], None] = time.sleep,
+        max_wait_seconds: float | None = None,
+    ) -> None:
+        self._clock = clock
+        self._sleep = sleep_fn
+        self._max_wait = max_wait_seconds
+        self._last_call: dict[str, float] = {}
+
+    def wait(self, source_id: str, rate_limit_rpm: int | float | None) -> None:
+        if not rate_limit_rpm or rate_limit_rpm <= 0:
+            return
+        min_interval = 60.0 / float(rate_limit_rpm)
+        if self._max_wait is not None:
+            min_interval = min(min_interval, self._max_wait)
+        now = self._clock()
+        prev = self._last_call.get(source_id)
+        if prev is not None:
+            remaining = min_interval - (now - prev)
+            if remaining > 0:
+                self._sleep(remaining)
+                now = self._clock()
+        self._last_call[source_id] = now
+
+
+def _decompress_payload(payload: bytes, content_encoding: str) -> bytes:
+    encoding = (content_encoding or "").lower()
+    try:
+        if "gzip" in encoding or payload[:2] == b"\x1f\x8b":
+            decompressed = gzip.decompress(payload)
+        elif "deflate" in encoding:
+            try:
+                decompressed = zlib.decompress(payload)
+            except zlib.error:
+                decompressed = zlib.decompress(payload, -zlib.MAX_WBITS)
+        else:
+            return payload
+    except (OSError, EOFError, zlib.error) as error:
+        raise CollectionError(f"failed to decompress HTTP response: {error}") from error
+    if len(decompressed) > MAX_RESPONSE_BYTES:
+        raise CollectionError("decompressed response exceeded the 5 MB size limit")
+    return decompressed
+
+
 def fetch_bytes(
     url: str,
     *,
@@ -280,6 +354,7 @@ def fetch_bytes(
     req_headers = {
         "User-Agent": USER_AGENT,
         "Accept": "application/json, application/xml, text/xml, text/html;q=0.9, */*;q=0.5",
+        "Accept-Encoding": "gzip, deflate",
     }
     if headers:
         req_headers.update(headers)
@@ -300,7 +375,8 @@ def fetch_bytes(
                 payload = response.read(MAX_RESPONSE_BYTES + 1)
                 if len(payload) > MAX_RESPONSE_BYTES:
                     raise CollectionError("response exceeded the 5 MB size limit")
-                return payload
+                content_encoding = response.headers.get("Content-Encoding", "") if response.headers else ""
+                return _decompress_payload(payload, content_encoding)
         except urllib.error.HTTPError as error:
             last_status = error.code
             last_error = error
@@ -335,9 +411,11 @@ def fetch_bytes(
 class RobotsCache:
     """Lightweight per-origin robots.txt cache honoring explicit Disallow rules."""
 
+    _DISALLOW = object()
+
     def __init__(self, fetcher: Fetcher = fetch_bytes) -> None:
         self._fetcher = fetcher
-        self._parsers: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+        self._parsers: dict[str, urllib.robotparser.RobotFileParser | None | object] = {}
 
     def allowed(self, url: str, user_agent: str = USER_AGENT) -> bool:
         parts = urllib.parse.urlsplit(url)
@@ -353,11 +431,14 @@ class RobotsCache:
                 parser.parse(raw.decode("utf-8", errors="replace").splitlines())
                 self._parsers[origin] = parser
             except CollectionError as error:
-                if error.status_code == 404:
+                # RFC 9309: 404/410 means no robots.txt (allow); 401/403/429/5xx/network errors fail closed.
+                if error.status_code in {404, 410}:
                     self._parsers[origin] = None
                 else:
-                    self._parsers[origin] = None
+                    self._parsers[origin] = self._DISALLOW
         parser = self._parsers[origin]
+        if parser is self._DISALLOW:
+            return False
         if parser is None:
             return True
         return parser.can_fetch(user_agent, url)
@@ -394,13 +475,28 @@ def extract_jsonld_job_postings(html_text: str) -> list[dict[str, Any]]:
 
 
 def extract_html_meta(html_text: str) -> tuple[str, str, str]:
-    """Return (title, meta_description, clean_body_excerpt)."""
-    title_match = TITLE_RE.search(html_text or "")
+    """Return (title, meta_description, clean_body_excerpt), preferring <main>/<article>."""
+    raw_html = html_text or ""
+    title_match = TITLE_RE.search(raw_html)
     title = sanitize_text(title_match.group(1)) if title_match else ""
-    desc_match = META_DESC_RE.search(html_text or "") or META_DESC_REV_RE.search(html_text or "")
+    desc_match = META_DESC_RE.search(raw_html) or META_DESC_REV_RE.search(raw_html)
     desc = sanitize_text(desc_match.group(1)) if desc_match else ""
-    body_text = sanitize_text(html_text)
-    return title[:300], desc[:500], body_text[:4000]
+
+    primary_text = ""
+    main_match = MAIN_TAG_RE.search(raw_html)
+    if main_match:
+        primary_text = sanitize_text(CHROME_SECTION_RE.sub(" ", main_match.group(1)))
+    if len(primary_text) < 120:
+        article_match = ARTICLE_TAG_RE.search(raw_html)
+        if article_match:
+            cand = sanitize_text(CHROME_SECTION_RE.sub(" ", article_match.group(1)))
+            if len(cand) > len(primary_text):
+                primary_text = cand
+    if len(primary_text) < 120:
+        primary_text = sanitize_text(CHROME_SECTION_RE.sub(" ", raw_html))
+    if not primary_text:
+        primary_text = sanitize_text(raw_html)
+    return title[:300], desc[:500], primary_text[:4000]
 
 
 def format_jsonld_location(job_location: Any) -> str:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -141,4 +141,141 @@ class TestPublisherAndPipeline(unittest.TestCase):
             )
             with self.assertRaises(CollectionError):
                 publish(state_path=state_path, output_path=out_path, generated_at=NOW)
+            self.assertEqual(out_path.read_text(encoding="utf-8"), '{"keep":"me"}')
+
+    def test_heartbeat_skips_unchanged_rewrite_and_merges_source_results(self) -> None:
+        with TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            state_path = tpath / "candidates.json"
+            out_path = tpath / "jobs.json"
+            takedown = tpath / "takedown.json"
+            takedown.write_text(json.dumps({"schema_version": 1, "blocked_item_ids": [], "blocked_urls": []}))
+
+            # Initial core run writes public feed.
+            run_pipeline(
+                mode="core",
+                state_path=state_path,
+                output_path=out_path,
+                takedown_path=takedown,
+                run_id="core-1",
+                do_publish=True,
+                heartbeat_hours=72,
+                now=NOW,
+                collectors={
+                    "core": lambda: (
+                        [],
+                        [{"source_id": "holmes_place_vienna_en", "channel": "club_direct", "status": "success", "fetched": 0}],
+                    )
+                },
+            )
+            first_bytes = out_path.read_text(encoding="utf-8")
+
+            # Identical run 12 hours later (< 72h heartbeat) must leave jobs.json byte-identical.
+            run_pipeline(
+                mode="core",
+                state_path=state_path,
+                output_path=out_path,
+                takedown_path=takedown,
+                run_id="core-2",
+                do_publish=True,
+                heartbeat_hours=72,
+                now=NOW + timedelta(hours=12),
+                collectors={
+                    "core": lambda: (
+                        [],
+                        [{"source_id": "holmes_place_vienna_en", "channel": "club_direct", "status": "success", "fetched": 0}],
+                    )
+                },
+            )
+            self.assertEqual(out_path.read_text(encoding="utf-8"), first_bytes)
+
+            # After 73 hours (> 72h heartbeat), timestamp refreshes cleanly.
+            run_pipeline(
+                mode="core",
+                state_path=state_path,
+                output_path=out_path,
+                takedown_path=takedown,
+                run_id="core-3",
+                do_publish=True,
+                heartbeat_hours=72,
+                now=NOW + timedelta(hours=73),
+                collectors={
+                    "core": lambda: (
+                        [],
+                        [{"source_id": "holmes_place_vienna_en", "channel": "club_direct", "status": "success", "fetched": 0}],
+                    )
+                },
+            )
+            self.assertNotEqual(out_path.read_text(encoding="utf-8"), first_bytes)
+
+            # Subsequent search-mode run must preserve core source_results instead of wiping them.
+            _, search_feed = run_pipeline(
+                mode="search",
+                state_path=state_path,
+                output_path=out_path,
+                takedown_path=takedown,
+                run_id="search-1",
+                do_publish=True,
+                now=NOW + timedelta(hours=74),
+                collectors={
+                    "search": lambda: (
+                        [],
+                        [{"source_id": "brave_search_vienna", "channel": "search_engine", "status": "success", "fetched": 0}],
+                    )
+                },
+            )
+            assert search_feed is not None
+            sids = {s["source_id"] for s in search_feed["source_results"]}
+            self.assertIn("holmes_place_vienna_en", sids)
+            self.assertIn("brave_search_vienna", sids)
+
+            # Next core run replaces core sources (dropping disabled ones) while keeping search sources.
+            _, core_after = run_pipeline(
+                mode="core",
+                state_path=state_path,
+                output_path=out_path,
+                takedown_path=takedown,
+                run_id="core-4",
+                do_publish=True,
+                now=NOW + timedelta(hours=75),
+                collectors={
+                    "core": lambda: (
+                        [],
+                        [{"source_id": "aware_pilates", "channel": "club_direct", "status": "success", "fetched": 0}],
+                    )
+                },
+            )
+            assert core_after is not None
+            sids_after = {s["source_id"] for s in core_after["source_results"]}
+            self.assertEqual(sids_after, {"aware_pilates", "brave_search_vienna"})
+
+    def test_remote_outage_fails_even_when_local_community_succeeds(self) -> None:
+        with TemporaryDirectory() as tmp:
+            tpath = Path(tmp)
+            state_path = tpath / "candidates.json"
+            out_path = tpath / "jobs.json"
+            out_path.write_text('{"keep":"me"}', encoding="utf-8")
+            takedown = tpath / "takedown.json"
+            takedown.write_text(json.dumps({"schema_version": 1, "blocked_item_ids": [], "blocked_urls": []}))
+
+            state, feed = run_pipeline(
+                mode="core",
+                state_path=state_path,
+                output_path=out_path,
+                takedown_path=takedown,
+                run_id="outage-1",
+                do_publish=True,
+                now=NOW,
+                collectors={
+                    "mock": lambda: (
+                        [],
+                        [
+                            {"source_id": "arbeitnow_public", "channel": "job_board", "status": "failed", "error": "DNS"},
+                            {"source_id": "community_submissions", "channel": "community_submission", "status": "success", "fetched": 0},
+                        ],
+                    )
+                },
+            )
+            self.assertEqual(state["latest_run"]["status"], "failed")
+            self.assertIsNone(feed)
             self.assertEqual(out_path.read_text(encoding="utf-8"), '{"keep":"me"}')

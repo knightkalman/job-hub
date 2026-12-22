@@ -5,9 +5,9 @@
 | Workflow | Schedule (UTC) | Purpose |
 | --- | --- | --- |
 | `.github/workflows/pages.yml` | On push to `main` | Deploys static `public/` site to GitHub Pages |
-| `.github/workflows/job-hub-collect.yml` | `17 5,16 * * *` (twice daily) | Runs Channel 1 (`job_boards`), Channel 2 (`clubs`), Channel 3 (`adverts` + `jobs/submissions/`), verification gates, dedupe, optional Step 5 enrichment, atomic publish, Pages deploy |
-| `.github/workflows/job-hub-search-sweep.yml` | `43 6 * * *` (daily) | Runs budgeted Channel 4 (`search_engine`) discovery sweep using rotating query packs |
-| `.github/workflows/validate-submissions.yml` | On PR | Validates schemas, source registries, club directory, GDPR PII rules, and all unit tests |
+| `.github/workflows/job-hub-collect.yml` | `17 5,16 * * *` (twice daily) | Runs Channel 1 (`job_boards`), Channel 2 (`clubs`), Channel 3 (`adverts` + `jobs/submissions/`), verification gates, dedupe, optional Step 5 enrichment, atomic publish (commits & redeploys Pages only on changes or 72h heartbeat; 14-day state retention) |
+| `.github/workflows/job-hub-search-sweep.yml` | `43 6 * * *` (daily) | Short-circuits cleanly when no search API secrets are set; otherwise runs budgeted Channel 4 (`search_engine`) discovery sweep sharing state with `job-hub-collect.yml` |
+| `.github/workflows/validate-submissions.yml` | On PR & push to `main` | Validates schemas, source registries, club directory, GDPR PII rules, and all unit tests |
 
 ## 2. Optional API Secrets Matrix (Phased Launch)
 

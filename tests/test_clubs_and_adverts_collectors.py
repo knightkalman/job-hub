@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from jobs.collectors.adverts import is_hiring_intent
 from jobs.collectors.clubs import (
     collect_clubs,
+    parse_career_page,
     parse_greenhouse_json,
     parse_html_career_links,
     parse_jsonld_page,
@@ -19,7 +20,15 @@ from jobs.collectors.clubs import (
     parse_wordpress_json,
     parse_workable_json,
 )
-from jobs.common import RobotsCache, strip_pii
+from jobs.common import (
+    CollectionError,
+    RobotsCache,
+    _decompress_payload,
+    contains_pii,
+    extract_html_meta,
+    stable_id,
+    strip_pii,
+)
 from jobs.validate_submissions import validate_submission_file
 
 
@@ -143,28 +152,132 @@ class TestClubsAndAdverts(unittest.TestCase):
         self.assertFalse(is_hiring_intent("Certified personal trainer", "Book a session! My rates start at 80 EUR.")[0])
         self.assertFalse(is_hiring_intent("Coach seeking a job in Vienna", "Available for hire immediately.")[0])
 
-        cleaned = strip_pii("Apply to coach@studio.at or call +43 664 1234567 or 0660-9876543, wa.me/43664123, Stiege 2 Top 4")
+        cleaned = strip_pii("Apply to coach@studio.at or call +43 664 1234567 or 0660-9876543, 01 512 34 56, wa.me/43664123, Stiege 2 Top 4")
         self.assertNotIn("coach@studio.at", cleaned)
         self.assertNotIn("664 1234567", cleaned)
         self.assertNotIn("0660-9876543", cleaned)
+        self.assertNotIn("512 34 56", cleaned)
         self.assertNotIn("wa.me", cleaned)
         self.assertNotIn("Stiege 2", cleaned)
+        self.assertTrue(contains_pii("Studio at Stiege 2 Top 4"))
 
-    def test_submission_validator_rejects_pii_and_german(self) -> None:
+        # Dates starting with 01 must NOT be falsely flagged or redacted as Vienna phone numbers.
+        for date_text in ("Start date: 01.02.2026", "Start date: 01/03/2026", "Start date: 01-05-2026"):
+            self.assertFalse(contains_pii(date_text), date_text)
+            self.assertEqual(strip_pii(date_text), date_text)
+
+    def test_robots_404_allows_and_403_or_500_fails_closed(self) -> None:
+        def fetch_404(url: str, **kw) -> bytes:
+            raise CollectionError("HTTP 404", status_code=404)
+
+        def fetch_403(url: str, **kw) -> bytes:
+            raise CollectionError("HTTP 403", status_code=403)
+
+        def fetch_500(url: str, **kw) -> bytes:
+            raise CollectionError("HTTP 500", status_code=500)
+
+        self.assertTrue(RobotsCache(fetch_404).allowed("https://a.example/careers"))
+        self.assertFalse(RobotsCache(fetch_403).allowed("https://b.example/careers"))
+        self.assertFalse(RobotsCache(fetch_500).allowed("https://c.example/careers"))
+
+    def test_html_links_skips_generic_nav_and_fetches_detail_page(self) -> None:
+        src = {
+            "source_id": "studio_b",
+            "publisher": "Studio B",
+            "endpoint_url": "https://studiob.example/careers",
+            "allowed_domains": ["studiob.example"],
+            "default_city": "Vienna",
+        }
+        index_html = (
+            b'<a href="https://studiob.example/karriere">Karriere</a>'
+            b'<a href="https://studiob.example/jobs/pt-1">Personal Trainer</a>'
+        )
+
+        def fake_fetch(url: str, **kw) -> bytes:
+            if url.endswith("/robots.txt"):
+                return b"User-agent: *\nAllow: /\n"
+            return (
+                b'<html><head><script type="application/ld+json">'
+                b'{"@type":"JobPosting","title":"Personal Trainer","description":"English PT role in 1010 Vienna. No German required.","validThrough":"open-ended"}'
+                b"</script></head></html>"
+            )
+
+        rows = parse_html_career_links(src, index_html, fetcher=fake_fetch, robots=RobotsCache(fake_fetch))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], "Personal Trainer")
+        self.assertIn("No German required", rows[0]["body_text"])
+        self.assertIsNone(rows[0]["expires_at"])
+
+    def test_career_page_adapter_detects_active_hiring_and_no_open_positions(self) -> None:
+        src = {
+            "source_id": "aware_pilates",
+            "name": "Aware Pilates Careers",
+            "publisher": "Aware Pilates",
+            "endpoint_url": "https://www.awarepilates.at/en/careers/",
+            "allowed_domains": ["awarepilates.at"],
+            "default_city": "Vienna",
+            "default_district": "1060",
+        }
+        active_html = (
+            b"<html><head><title>Pilates Instructor Jobs in Vienna | Aware Pilates</title>"
+            b"<meta name='description' content='Become a Reformer Pilates instructor in 1060 Vienna.'>"
+            b"</head><body><nav>Deutsch Skip to content</nav><main>"
+            b"<h1>Reformer Pilates instructor jobs in Vienna</h1>"
+            b"<p>We are looking for passionate Reformer Pilates instructors to join our team in 1060 and 1190 Vienna. Classes in English and German.</p>"
+            b"</main></body></html>"
+        )
+        rows = parse_career_page(src, active_html)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], "Pilates Instructor Jobs in Vienna")
+        self.assertIn("Reformer Pilates instructors", rows[0]["body_text"])
+        self.assertNotIn("Skip to content", rows[0]["body_text"])
+
+        empty_html = (
+            b"<html><head><title>Work with us | Studio</title></head>"
+            b"<body><main><h1>Work with us</h1><p>NO OPEN POSITIONS</p></main></body></html>"
+        )
+        self.assertEqual(parse_career_page(src, empty_html), [])
+
+    def test_gzip_decompression_and_main_html_extraction(self) -> None:
+        import gzip
+        import zlib
+
+        raw = b"<html><body><nav>Deutsch Impressum Datenschutz</nav><main>" + b"English fitness coaching in Vienna. " * 6 + b"</main></body></html>"
+        self.assertEqual(_decompress_payload(gzip.compress(raw), "gzip"), raw)
+        self.assertEqual(_decompress_payload(gzip.compress(raw), ""), raw)
+        self.assertEqual(_decompress_payload(zlib.compress(raw), "deflate"), raw)
+
+        _, _, body = extract_html_meta(raw.decode("utf-8"))
+        self.assertIn("English fitness coaching in Vienna", body)
+        self.assertNotIn("Impressum", body)
+
+    def test_submission_validator_rejects_pii_german_and_takedown_ids(self) -> None:
         with TemporaryDirectory() as tmp:
-            bad = Path(tmp) / "bad.json"
+            tpath = Path(tmp)
+            bad = tpath / "bad.json"
+            url = "https://example.com/bad"
+            takedown = tpath / "takedown.json"
+            takedown.write_text(
+                json.dumps({"schema_version": 1, "blocked_item_ids": [stable_id(url)], "blocked_urls": []}),
+                encoding="utf-8",
+            )
             bad.write_text(
                 json.dumps(
                     {
                         "title": "Personal Trainer",
-                        "employer": "Test Gym",
+                        "employer": "Test Gym hr@example.com",
                         "role_category": "personal_training",
-                        "source_url": "https://example.com/bad",
+                        "german_requirement": "required",
+                        "vienna_district": "9999",
+                        "source_url": url,
                         "snippet": "Sehr gute Deutschkenntnisse erforderlich. Contact hr@example.com",
                     }
                 ),
                 encoding="utf-8",
             )
-            errs = validate_submission_file(bad)
+            errs = validate_submission_file(bad, takedown_path=takedown)
             self.assertTrue(any("GDPR" in e for e in errs))
             self.assertTrue(any("English-only" in e for e in errs))
+            self.assertTrue(any("takedown blocklist" in e for e in errs))
+            self.assertTrue(any("german_requirement" in e for e in errs))
+            self.assertTrue(any("vienna_district" in e for e in errs))

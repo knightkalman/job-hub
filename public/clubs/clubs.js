@@ -44,16 +44,51 @@ function hostOf(urlValue) {
   }
 }
 
-function countOpenRolesForClub(club) {
+function hostMatches(jobHost, clubHost) {
+  if (!jobHost || !clubHost) return false;
+  return jobHost === clubHost || jobHost.endsWith(`.${clubHost}`) || clubHost.endsWith(`.${jobHost}`);
+}
+
+const GENERIC_CLUB_TOKENS = new Set([
+  "vienna",
+  "wien",
+  "austria",
+  "fitness",
+  "jobs",
+  "work",
+  "club",
+  "studio",
+  "the",
+  "in",
+  "and",
+]);
+
+function significantClubTokens(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüß]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((tok) => tok.length >= 3 && !GENERIC_CLUB_TOKENS.has(tok));
+}
+
+function getOpenRolesForClub(club) {
   const clubHost = hostOf(club.url);
-  const nameKey = (club.name || "").toLowerCase().split(" ")[0];
+  const tokens = significantClubTokens(club.name);
+  const fullName = (club.name || "").toLowerCase().trim();
   return openJobs.filter((job) => {
-    if (clubHost && hostOf(job.source_url) === clubHost) return true;
-    if (nameKey && nameKey.length >= 4 && (job.employer || "").toLowerCase().includes(nameKey)) {
-      return true;
+    if (clubHost && hostMatches(hostOf(job.source_url), clubHost)) return true;
+    const emp = (job.employer || "").toLowerCase().trim();
+    if (!emp) return false;
+    if (fullName && (emp.includes(fullName) || fullName.includes(emp))) return true;
+    if (tokens.length >= 2) {
+      return tokens.every((tok) => new RegExp(`\\b${tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(emp));
+    }
+    if (tokens.length === 1 && tokens[0].length >= 5) {
+      return new RegExp(`\\b${tokens[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(emp);
     }
     return false;
-  }).length;
+  });
 }
 
 function setMessage({ label, heading, description, foot }) {
@@ -96,9 +131,15 @@ function renderClubs() {
       const href = safeSourceUrl(club.url) || "#";
       const label = TYPE_LABELS[club.type] || club.type || "Source";
       const tags = (club.tags || []).slice(0, 4);
-      const roleCount = countOpenRolesForClub(club);
+      const matchedRoles = getOpenRolesForClub(club);
+      const roleCount = matchedRoles.length;
+      const employers = new Set(matchedRoles.map((r) => (r.employer || "").trim()).filter(Boolean));
+      const queryTarget =
+        employers.size === 1
+          ? [...employers][0]
+          : hostOf(club.url) || club.name;
       const roleBadge = roleCount > 0
-        ? `<a class="job-badge is-en" href="../jobs/?q=${encodeURIComponent(club.name)}">${roleCount} open ${roleCount === 1 ? "role" : "roles"}</a>`
+        ? `<a class="job-badge is-en" href="../jobs/?q=${encodeURIComponent(queryTarget)}">${roleCount} open ${roleCount === 1 ? "role" : "roles"}</a>`
         : "";
       return `
         <article class="job-card">

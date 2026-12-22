@@ -110,3 +110,14 @@ class TestSchemasAndPolicy(unittest.TestCase):
         self.assertTrue((ROOT / "jobs/schemas/enriched-job.schema.json").is_file())
         data = json.loads((ROOT / "public/clubs/clubs.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(data["items"]), 20)
+
+    def test_datetime_and_uri_formats_enforced(self) -> None:
+        bad_dt = make_valid_job_item()
+        bad_dt["first_seen_at"] = "not-a-datetime"
+        with self.assertRaises(SchemaValidationError):
+            validate_against_schema(bad_dt, "jobs/schemas/job-item.schema.json")
+
+        bad_uri = make_valid_job_item()
+        bad_uri["source_url"] = "https://example.com/has spaces"
+        with self.assertRaises(SchemaValidationError):
+            validate_against_schema(bad_uri, "jobs/schemas/job-item.schema.json")

@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from jobs.collectors.search_discovery import collect_search_discovery
-from jobs.common import CollectionError, RobotsCache, iso_datetime, stable_id
+from jobs.common import CollectionError, RateLimiter, RobotsCache, iso_datetime, stable_id
 from jobs.dedupe import compute_dedupe_fingerprint, merge_and_expire
 from jobs.filters.domain import evaluate_domain
 from jobs.filters.language import evaluate_language
@@ -78,9 +78,20 @@ class TestFiltersAndDedupe(unittest.TestCase):
             "Join our international team in Vienna. Fluent German is required for member onboarding.",
             "We need a personal trainer in 1010 Vienna. Sehr gute Deutschkenntnisse erforderlich.",
             "Fitness coach role with great benefits. Deutsch C1 mandatory.",
+            "German language required for client consultations in Vienna.",
+            "Good German skills and English required for Vienna gym.",
+            "Fluency in German is mandatory for club floor staff.",
         ):
             res = evaluate_language("Personal Trainer — Vienna", body)
             self.assertFalse(res.eligible, body)
+
+    def test_language_gate_accepts_short_personal_trainer_title(self) -> None:
+        res = evaluate_language("Personal Trainer", "")
+        self.assertTrue(res.eligible)
+        self.assertEqual(res.german_requirement, "unknown")
+        self.assertEqual(res.german_clause_check, "unclear")
+        # German gendered short title must still be rejected.
+        self.assertFalse(evaluate_language("Personal Trainer/in gesucht", "").eligible)
 
     def test_language_gate_accepts_english_only_and_german_optional(self) -> None:
         r1 = evaluate_language("Reformer Pilates Instructor", "All classes are taught in English in our 1060 Vienna studio. No German required.")
@@ -108,6 +119,17 @@ class TestFiltersAndDedupe(unittest.TestCase):
         named = evaluate_location("Yoga Teacher", "Boutique studio in Neubau, Wien")
         self.assertTrue(named.eligible)
         self.assertEqual(named.vienna_district, "1070")
+
+        # Salaries/metrics between 1010 and 1230 must not masquerade as Vienna districts.
+        self.assertFalse(
+            evaluate_location("Personal Trainer in Berlin", "Pay is EUR 1200 monthly for part-time fitness coach.").eligible
+        )
+        self.assertFalse(
+            evaluate_location("HIIT Coach Salzburg", "Burn 1100 kcal per class in Salzburg.").eligible
+        )
+        vienna_salary = evaluate_location("Personal Trainer in Vienna", "Salary EUR 1200 per month at our central gym.")
+        self.assertTrue(vienna_salary.eligible)
+        self.assertIsNone(vienna_salary.vienna_district)
 
     def test_domain_gate_blocks_false_positives_and_classifies_all_6_roles(self) -> None:
         for bad in (
@@ -149,6 +171,42 @@ class TestFiltersAndDedupe(unittest.TestCase):
         self.assertEqual(by_url["https://old.example/yoga"]["review_state"], "expired")
         self.assertEqual(by_url["https://gone.example/hiit"]["review_state"], "expired")
         self.assertNotIn("https://drop.example/pt", by_url)
+
+    def test_dedupe_updates_same_channel_and_reactivates_reposted_expired(self) -> None:
+        expired_old = _cand("https://club.example/pt", "Club A", "Personal Trainer", "club_direct", days_ago=40)
+        expired_old["review_state"] = "expired"
+        expired_old["snippet"] = "Old snippet"
+        reposted = _cand("https://club.example/pt", "Club A", "Personal Trainer", "club_direct", days_ago=0)
+        reposted["snippet"] = "Updated fresh snippet"
+        reposted["compensation_raw"] = "EUR 65/hr"
+
+        merged = merge_and_expire([expired_old], [reposted], now=NOW)
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["review_state"], "candidate")
+        self.assertEqual(merged[0]["snippet"], "Updated fresh snippet")
+        self.assertEqual(merged[0]["compensation_raw"], "EUR 65/hr")
+
+        # Rejected items must stay rejected even when re-seen.
+        rejected_old = dict(expired_old, review_state="rejected")
+        merged_rej = merge_and_expire([rejected_old], [reposted], now=NOW)
+        self.assertEqual(merged_rej[0]["review_state"], "rejected")
+
+    def test_rate_limiter_enforces_rpm_interval(self) -> None:
+        now = [100.0]
+        sleeps = []
+
+        def fake_clock() -> float:
+            return now[0]
+
+        def fake_sleep(sec: float) -> None:
+            sleeps.append(sec)
+            now[0] += sec
+
+        limiter = RateLimiter(clock=fake_clock, sleep_fn=fake_sleep)
+        limiter.wait("src_a", 30)  # 2.0s interval
+        limiter.wait("src_a", 30)
+        self.assertEqual(len(sleeps), 1)
+        self.assertAlmostEqual(sleeps[0], 2.0, places=3)
 
     def test_search_discovery_budget_blocklist_and_404_skip(self) -> None:
         with TemporaryDirectory() as tmp:
@@ -195,7 +253,9 @@ class TestFiltersAndDedupe(unittest.TestCase):
                                 "results": [
                                     {"url": "https://spam.example/x", "title": "Spam", "description": ""},
                                     {"url": "https://dead.example/job", "title": "Dead", "description": ""},
+                                    {"url": "https://broken.example/job", "title": "Broken", "description": ""},
                                     {"url": "https://live.example/job", "title": "PT Vienna", "description": "English PT"},
+                                    {"url": "https://extra.example/job", "title": "Extra PT", "description": "English PT"},
                                 ]
                             }
                         }
@@ -204,10 +264,17 @@ class TestFiltersAndDedupe(unittest.TestCase):
                     return b"User-agent: *\nAllow: /\n"
                 if "dead.example" in url:
                     raise CollectionError("HTTP 404", status_code=404)
+                if "broken.example" in url:
+                    raise CollectionError("HTTP 500", status_code=500)
                 return b"<html><title>Personal Trainer Vienna</title><meta name='description' content='English PT in 1010 Vienna'></html>"
 
             rows, res = collect_search_discovery(
-                reg, now=NOW, env={"BRAVE_SEARCH_API_KEY": "bk"}, fetcher=fake_fetch, robots=RobotsCache(fake_fetch)
+                reg,
+                now=NOW,
+                env={"BRAVE_SEARCH_API_KEY": "bk"},
+                fetcher=fake_fetch,
+                robots=RobotsCache(fake_fetch),
+                max_verifications_per_source=3,
             )
             self.assertEqual(len(calls), 1)
             self.assertEqual(len(rows), 1)

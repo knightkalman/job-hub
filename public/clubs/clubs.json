@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-21",
+  "updated_at": "2026-12-22",
   "items": [
     {
       "id": "holmes-place-vienna",
@@ -25,8 +25,8 @@
       "name": "Manhattan Fitness Vienna",
       "type": "club_direct",
       "district": "1190 Döbling",
-      "url": "https://manhattan.at/jobs",
-      "note": "Flagship Vienna fitness and wellness club with direct job postings for trainers, group instructors, and wellness staff.",
+      "url": "https://manhattan.at/en/jobs",
+      "note": "Flagship Vienna fitness and wellness club with a dedicated English jobs page for trainers, group instructors, and wellness staff.",
       "tags": ["personal_training", "group_fitness", "wellness"]
     },
     {
@@ -61,9 +61,27 @@
       "name": "Aware Pilates Vienna",
       "type": "boutique_studio",
       "district": "1060 / 1190",
-      "url": "https://www.awarepilates.at/karriere/",
-      "note": "Boutique Reformer Pilates studios in Mariahilf and Döbling that explicitly offer classes in both English and German.",
+      "url": "https://www.awarepilates.at/en/careers/",
+      "note": "Boutique Reformer Pilates studios in Mariahilf and Döbling that explicitly hire instructors teaching in English and German.",
       "tags": ["reformer_pilates", "pilates", "bilingual", "english_friendly"]
+    },
+    {
+      "id": "supercycle-vienna",
+      "name": "SuperCycle Vienna",
+      "type": "boutique_studio",
+      "district": "1010 / 1060",
+      "url": "https://www.supercycle.at/pages/jobs",
+      "note": "Boutique indoor-cycling studios in central Vienna with an English-language careers page for cycling instructors and studio hosts.",
+      "tags": ["cycling", "group_fitness", "studio_host", "english_friendly"]
+    },
+    {
+      "id": "the-wyld-thing-vienna",
+      "name": "THE WYLD THING",
+      "type": "boutique_studio",
+      "district": "1070 / 1090",
+      "url": "https://www.thewyldthing.com/jobs",
+      "note": "Modern boutique Yoga, Pilates, and Barre studios in Neubau and Alsergrund welcoming studio and instructor applications.",
+      "tags": ["yoga", "pilates", "barre", "boutique_studio"]
     },
     {
       "id": "ryse-movement-vienna",

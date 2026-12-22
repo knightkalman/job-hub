@@ -50,7 +50,27 @@ def _channel_rank(item: dict[str, Any]) -> int:
     return CHANNEL_PRIORITY.get(item.get("source_channel", ""), 0)
 
 
-def _merge_two(primary: dict[str, Any], secondary: dict[str, Any], now_iso: str) -> dict[str, Any]:
+def _is_alive(item: dict[str, Any], today: date) -> bool:
+    http_status = (item.get("verification_signals") or {}).get("http_status")
+    if http_status in {404, 410}:
+        return False
+    if item.get("expires_at"):
+        try:
+            if date.fromisoformat(item["expires_at"]) < today:
+                return False
+        except ValueError:
+            pass
+    return item.get("review_state") != "expired"
+
+
+def _merge_two(
+    primary: dict[str, Any],
+    secondary: dict[str, Any],
+    now_iso: str,
+    *,
+    today: date,
+    fresh_item: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     merged = dict(primary)
     # Keep earliest first_seen_at and latest last_seen_at.
     first_seen = min(
@@ -103,11 +123,17 @@ def _merge_two(primary: dict[str, Any], secondary: dict[str, Any], now_iso: str)
         }
     merged["alternate_urls"] = list(alt_map.values())[:15]
 
-    # Preserve verified/needs_review state carefully.
-    if secondary.get("review_state") == "rejected" or primary.get("review_state") == "rejected":
+    # Preserve editorial decisions carefully; allow freshly re-seen expired listings to reactivate.
+    p_state = primary.get("review_state")
+    s_state = secondary.get("review_state")
+    if p_state == "rejected" or s_state == "rejected":
         merged["review_state"] = "rejected"
-    elif secondary.get("review_state") == "verified" or primary.get("review_state") == "verified":
+    elif p_state == "verified" or s_state == "verified":
         merged["review_state"] = "verified"
+    elif p_state == "needs_review" or s_state == "needs_review":
+        merged["review_state"] = "needs_review"
+    elif fresh_item is not None and _is_alive(fresh_item, today):
+        merged["review_state"] = fresh_item.get("review_state", "candidate")
     return merged
 
 
@@ -128,7 +154,12 @@ def merge_and_expire(
     by_url_id: dict[str, dict[str, Any]] = {}
     by_fingerprint: dict[str, str] = {}
 
-    def _insert(candidate: dict[str, Any]) -> None:
+    def _repoint_fingerprints(old_id: str, new_id: str) -> None:
+        for key, val in list(by_fingerprint.items()):
+            if val == old_id:
+                by_fingerprint[key] = new_id
+
+    def _insert(candidate: dict[str, Any], *, is_fresh: bool) -> None:
         item_id = candidate["item_id"]
         if item_id.lower() in blocked:
             return
@@ -141,19 +172,38 @@ def merge_and_expire(
             return
 
         current = by_url_id[match_id]
-        if _channel_rank(candidate) > _channel_rank(current):
-            merged = _merge_two(candidate, current, now_iso)
-            del by_url_id[match_id]
+        cand_rank = _channel_rank(candidate)
+        curr_rank = _channel_rank(current)
+        # Prefer higher-priority channel; on ties, prefer the fresh record so updates propagate.
+        prefer_candidate = cand_rank > curr_rank or (is_fresh and cand_rank == curr_rank)
+        if prefer_candidate:
+            merged = _merge_two(
+                candidate,
+                current,
+                now_iso,
+                today=today,
+                fresh_item=candidate if is_fresh else None,
+            )
+            if match_id != merged["item_id"]:
+                del by_url_id[match_id]
+                _repoint_fingerprints(match_id, merged["item_id"])
             by_url_id[merged["item_id"]] = merged
             by_fingerprint[fp] = merged["item_id"]
         else:
-            merged = _merge_two(current, candidate, now_iso)
+            merged = _merge_two(
+                current,
+                candidate,
+                now_iso,
+                today=today,
+                fresh_item=candidate if is_fresh else None,
+            )
             by_url_id[match_id] = merged
+            by_fingerprint[fp] = match_id
 
     for item in existing_items:
-        _insert(item)
+        _insert(item, is_fresh=False)
     for item in new_items:
-        _insert(item)
+        _insert(item, is_fresh=True)
 
     result: list[dict[str, Any]] = []
     unseen_cutoff = now - timedelta(days=expiry_days)

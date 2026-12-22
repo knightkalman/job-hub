@@ -13,7 +13,7 @@ Hosted on GitHub Pages at: [https://knightkalman.github.io/job-hub/](https://kni
 - **Website (`public/`)**: Pure static **white & rose-gold** site with:
   - Homepage (`/`) with live counters, interactive focus-area modals, and latest job/club previews.
   - Live Jobs (`/jobs/`) with Role, Channel, Employment Type (`Full/Part-time`, `Freelance`, `Rent-a-Spot`, `Subbing`), Vienna District (`1010–1230`), Sort, URL deep-linking, and stale/partial-run banners.
-  - Clubs & Sources (`/clubs/`) directory of **22 verified Vienna clubs, boutique studios, climbing gyms, job boards, classifieds, and sports unions** with live open-role cross-reference badges.
+  - Clubs & Sources (`/clubs/`) directory of **24 verified Vienna clubs, boutique studios, climbing gyms, job boards, classifieds, and sports unions** with live open-role cross-reference badges.
   - Our Mission (`/mission/`).
 - **Automated Pipeline (`jobs/`)**:
   - Versioned Draft 2020-12 schemas (`jobs/schemas/`, `clubs/schemas/`) and policy (`jobs/policy.md`).

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "publication_status": "metadata_roundup",
-  "generated_at": "2026-12-22T12:43:00Z",
-  "last_successful_collection": "2026-12-22T12:43:00Z",
+  "generated_at": "2026-12-22T21:15:40Z",
+  "last_successful_collection": "2026-12-22T21:15:40Z",
   "collection_status": "success",
   "sources_succeeded": 15,
   "sources_total": 15,
@@ -33,14 +33,14 @@
       "source_id": "jobsinvienna_board",
       "channel": "job_board",
       "status": "success",
-      "fetched": 0,
+      "fetched": 1,
       "accepted": 0
     },
     {
       "source_id": "viennajobs_board",
       "channel": "job_board",
       "status": "success",
-      "fetched": 0,
+      "fetched": 5,
       "accepted": 0
     },
     {
@@ -54,22 +54,15 @@
       "source_id": "john_harris_vienna",
       "channel": "club_direct",
       "status": "success",
-      "fetched": 0,
-      "accepted": 0
-    },
-    {
-      "source_id": "fitinn_en",
-      "channel": "club_direct",
-      "status": "success",
-      "fetched": 0,
+      "fetched": 7,
       "accepted": 0
     },
     {
       "source_id": "aware_pilates",
       "channel": "club_direct",
       "status": "success",
-      "fetched": 3,
-      "accepted": 0
+      "fetched": 1,
+      "accepted": 1
     },
     {
       "source_id": "ryse_movement_wp",
@@ -82,7 +75,7 @@
       "source_id": "boulderbar_vienna",
       "channel": "club_direct",
       "status": "success",
-      "fetched": 5,
+      "fetched": 0,
       "accepted": 0
     },
     {
@@ -100,24 +93,31 @@
       "accepted": 0
     },
     {
-      "source_id": "usi_wien",
-      "channel": "club_direct",
-      "status": "success",
-      "fetched": 0,
-      "accepted": 0
-    },
-    {
       "source_id": "clever_fit_at",
       "channel": "club_direct",
       "status": "success",
-      "fetched": 4,
+      "fetched": 3,
       "accepted": 0
     },
     {
-      "source_id": "evo_fitness_at",
+      "source_id": "manhattan_fitness_vienna",
       "channel": "club_direct",
       "status": "success",
       "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "supercycle_vienna",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 0,
+      "accepted": 0
+    },
+    {
+      "source_id": "the_wyld_thing",
+      "channel": "club_direct",
+      "status": "success",
+      "fetched": 2,
       "accepted": 0
     },
     {
@@ -130,10 +130,41 @@
   ],
   "channel_counts": {
     "job_board": 0,
-    "club_direct": 0,
+    "club_direct": 1,
     "small_advert": 0,
     "search_engine": 0,
     "community_submission": 0
   },
-  "items": []
+  "items": [
+    {
+      "item_id": "e4055b717a66a63dd4889901741eaea24b73b40043bdd82e9af63153f6fe4292",
+      "source_id": "aware_pilates",
+      "source_channel": "club_direct",
+      "title": "Pilates Instructor Jobs in Vienna",
+      "employer": "Aware Pilates",
+      "location_city": "Vienna",
+      "vienna_district": "1060",
+      "work_mode": "on_site",
+      "employment_type": "unknown",
+      "language_detected": "en",
+      "german_requirement": "none",
+      "role_category": "pilates_yoga",
+      "tags": [
+        "english_primary",
+        "english_verified",
+        "pilates",
+        "reformer_pilates"
+      ],
+      "compensation_raw": null,
+      "posted_date": null,
+      "posted_date_precision": "unknown",
+      "posted_date_raw": null,
+      "last_seen_at": "2026-12-22T21:15:40Z",
+      "source_url": "https://www.awarepilates.at/en/careers",
+      "alternate_urls": [],
+      "snippet": "Become a Reformer Pilates instructor at Aware in Vienna Mariahilf and Döbling: small groups, Allegro 2 reformers, English and German. Apply now. Careers · Reformer Pilates instructor jobs in Vienna Teach at aware We are looking for passionate Reformer Pilates instructors to join our team in 1060 and 1190. Apply now No certificate yet? Reformer Mat Beginner Classic Advanced 1060 Mariahilf 1190 Döbling German & English Small groups Reformer Mat Beginner Classic Advanced 1060 Mariahilf 1190 Döbl...",
+      "summary": null,
+      "review_state": "candidate"
+    }
+  ]
 }

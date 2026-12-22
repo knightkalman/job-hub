@@ -34,11 +34,14 @@ GERMAN_BOILERPLATE_RE = re.compile(
 
 MANDATORY_GERMAN_RE = re.compile(
     r"(?<!no\s)(?<!not\s)(?<!without\s)\b("
-    r"fluent\s+(?:in\s+)?german|(?<!no\s)(?<!not\s)german\s+(?:is\s+)?(?<!not\s)required|"
-    r"german\s+(?:is\s+)?(?<!not\s)mandatory|"
+    r"fluent\s+(?:in\s+)?german|fluency\s+in\s+german|"
+    r"(?<!no\s)(?<!not\s)german(?:\s+(?:language|skills?|knowledge))?\s+(?:is\s+|are\s+)?(?<!not\s)(?:required|mandatory|essential|a\s+must)|"
+    r"(?:english\s+and\s+german|german\s+and\s+english)(?:\s+(?:language|skills?))?\s+(?:is\s+|are\s+)?(?:required|mandatory|essential)|"
+    r"(?:good|very\s+good|strong|excellent|solid)\s+german(?:\s+(?:language|skills?|knowledge))?(?:\s+and\s+english)?\s+(?:is\s+|are\s+)?(?:required|mandatory|needed|essential)|"
+    r"(?:good|very\s+good|strong|excellent|solid)\s+german\s+(?:language|skills?|knowledge)(?!\s+(?:is|are)\s+(?:a\s+)?(?:plus|bonus|advantage|optional|preferred|appreciated|nice\s+to\s+have))|"
     r"native\s+german|german\s+at\s+native|c1\s+german|c2\s+german|b2\s+german\s+required|"
     r"german\s+(?:level\s+)?(?:c1|c2|b2\+?)\s*(?:required|mandatory|needed|essential)?|"
-    r"strong\s+german\s+skills\s+required|must\s+speak\s+german|proficiency\s+in\s+german|"
+    r"must\s+speak\s+german|proficiency\s+in\s+german|"
     r"sehr\s+gute\s+deutschkenntnisse|gute\s+deutschkenntnisse\s+(?:erforderlich|vorausgesetzt)|"
     r"deutsch\s+auf\s+muttersprachenniveau|deutschkenntnisse\s+erforderlich|"
     r"fließend\w*\s+deutsch|fliessend\w*\s+deutsch|deutsch\s+(?:c1|c2|b2)|"
@@ -47,8 +50,8 @@ MANDATORY_GERMAN_RE = re.compile(
 )
 
 NEGATED_GERMAN_RE = re.compile(
-    r"\b(?:no|zero|without)\s+german(?:\s+(?:skills?|knowledge|language))?\s*(?:is\s+)?(?:required|needed|necessary|mandatory)?\b|"
-    r"\bgerman\s+(?:skills?\s+)?(?:is|are)\s+not\s+(?:required|needed|necessary|mandatory)\b|"
+    r"\b(?:no|zero|without)\s+german(?:\s+(?:skills?|knowledge|language))?\s*(?:is\s+|are\s+)?(?:required|needed|necessary|mandatory)?\b|"
+    r"\bgerman(?:\s+(?:skills?|knowledge|language))?\s+(?:is|are)\s+not\s+(?:required|needed|necessary|mandatory)\b|"
     r"\bdeutschkenntnisse\s+(?:nicht\s+erforderlich|sind\s+nicht\s+erforderlich)\b",
     re.IGNORECASE,
 )
@@ -67,6 +70,15 @@ NO_GERMAN_REQUIRED_RE = re.compile(
 )
 
 MWD_RE = re.compile(r"\(\s*[mwfd]\s*/\s*[mwfd]\s*/\s*[mwfd]\s*\)|\b(?:m/w/d|w/m/d|f/m/d)\b", re.IGNORECASE)
+GERMAN_GENDER_SUFFIX_RE = re.compile(r"\w+(?:[:/*]in|innen)\b|\bgesucht\b", re.IGNORECASE)
+SHORT_ENGLISH_FITNESS_TITLE_RE = re.compile(
+    r"\b(?:personal\s+trainer|gym\s+trainer|fitness\s+trainer|functional\s+trainer|"
+    r"reformer\s+pilates|pilates\s+(?:instructor|teacher|coach)|yoga\s+(?:instructor|teacher)|"
+    r"crossfit\s+coach|hyrox\s+coach|strength\s+(?:and|&)\s+conditioning|"
+    r"group\s+fitness|cycling\s+instructor|barre\s+instructor|boxing\s+coach|"
+    r"swimming\s+coach|swim\s+instructor|studio\s+host|club\s+host|studio\s+manager)\b",
+    re.IGNORECASE,
+)
 WORD_RE = re.compile(r"[a-zA-ZäöüÄÖÜß]+")
 
 
@@ -167,7 +179,12 @@ def evaluate_language(
         )
 
     # Short purely-fitness English title with zero German markers (e.g., "Personal Trainer")
-    if en_hits >= 1 and de_hits == 0 and not re.search(r"[äöüß]", combined, re.IGNORECASE):
+    if (
+        de_hits == 0
+        and not re.search(r"[äöüß]", combined, re.IGNORECASE)
+        and not GERMAN_GENDER_SUFFIX_RE.search(combined)
+        and (en_hits >= 1 or SHORT_ENGLISH_FITNESS_TITLE_RE.search(clean_title))
+    ):
         return LanguageResult(
             True,
             "unknown",

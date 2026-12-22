@@ -13,13 +13,16 @@ from jobs.common import (
     ROOT,
     CollectionError,
     Fetcher,
+    RateLimiter,
     RobotsCache,
     build_raw_listing,
     canonicalize_url,
+    extract_html_meta,
     extract_jsonld_job_postings,
     fetch_bytes,
     format_jsonld_location,
     format_jsonld_salary,
+    parse_iso_date,
     sanitize_text,
 )
 from jobs.schema_utils import validate_against_schema
@@ -28,6 +31,25 @@ DEFAULT_CLUBS_SOURCES = ROOT / "jobs" / "sources_clubs.json"
 
 HIRING_KEYWORD_RE = re.compile(
     r"(hiring|we hire|we're hiring|join our team|career|karriere|job|trainer|coach|instructor|studio host|pilates|yoga|crossfit|wellness|fitness|boulder|kletter|kursleiter|stelle)",
+    re.IGNORECASE,
+)
+GENERIC_NAV_LABEL_RE = re.compile(
+    r"^(?:jobs?|careers?|karriere|jobs?\s*[&+/]\s*karriere|open\s+positions?|stellen(?:angebote)?|"
+    r"offene\s+stellen|apply(?:\s+now)?|jetzt\s+bewerben|read\s+more|more\s+info|mehr\s+erfahren|"
+    r"view\s+all|impressum|datenschutz|privacy(?:\s+policy)?|contact|kontakt|home|startseite|"
+    r"english|deutsch|german|en|de|en\s*/\s*de|de\s*/\s*en|work\s+with\s+us)$",
+    re.IGNORECASE,
+)
+NO_VACANCY_RE = re.compile(
+    r"\b(no\s+open\s+positions?|no\s+items\s+found|currently\s+no\s+(?:open\s+)?(?:jobs|positions|vacancies)|"
+    r"no\s+jobs\s+to\s+display|no\s+current\s+openings|keine\s+offenen\s+stellen|"
+    r"derzeit\s+(?:sind\s+.*?)?(?:keine\s+offenen\s+stellen|alle\s+stellen\s+besetzt))\b",
+    re.IGNORECASE,
+)
+ACTIVE_HIRING_PAGE_RE = re.compile(
+    r"\b(we\s+are\s+looking\s+for|we(?:'re|\s+are)\s+hiring|now\s+hiring|"
+    r"join\s+our\s+team|seeking\s+(?:a\s+|an\s+)?(?:passionate\s+|certified\s+)?(?:trainer|coach|instructor|teacher)|"
+    r"instructor\s+jobs?|trainer\s+jobs?|coach\s+jobs?|apply\s+now|open\s+positions?)\b",
     re.IGNORECASE,
 )
 
@@ -316,7 +338,7 @@ def parse_jsonld_page(source: dict[str, Any], payload: bytes) -> list[dict[str, 
                 location_hint=format_jsonld_location(posting.get("jobLocation")),
                 compensation_raw=format_jsonld_salary(posting.get("baseSalary")),
                 posted_date_raw=posting.get("datePosted"),
-                expires_at=str(posting.get("validThrough") or "")[:10] or None,
+                expires_at=parse_iso_date(posting.get("validThrough")),
                 employment_hint=str(posting.get("employmentType") or ""),
                 default_city=source.get("default_city"),
                 default_district=source.get("default_district"),
@@ -326,7 +348,15 @@ def parse_jsonld_page(source: dict[str, Any], payload: bytes) -> list[dict[str, 
     return listings
 
 
-def parse_html_career_links(source: dict[str, Any], payload: bytes) -> list[dict[str, Any]]:
+def parse_html_career_links(
+    source: dict[str, Any],
+    payload: bytes,
+    *,
+    fetcher: Fetcher | None = None,
+    robots: RobotsCache | None = None,
+    rate_limiter: RateLimiter | None = None,
+    max_detail_fetches: int = 10,
+) -> list[dict[str, Any]]:
     listings = parse_jsonld_page(source, payload)
     if listings:
         return listings
@@ -336,6 +366,8 @@ def parse_html_career_links(source: dict[str, Any], payload: bytes) -> list[dict
     base_canon = canonicalize_url(base_url, allowed_domains=source["allowed_domains"])
     link_re = re.compile(source["link_pattern"], re.IGNORECASE) if source.get("link_pattern") else None
     cap = source.get("max_items_per_page", 40)
+    detail_budget = min(cap, max_detail_fetches)
+    detail_fetched = 0
     seen: set[str] = set()
 
     for href, label_html in re.findall(
@@ -344,7 +376,7 @@ def parse_html_career_links(source: dict[str, Any], payload: bytes) -> list[dict
         re.DOTALL | re.IGNORECASE,
     ):
         label = sanitize_text(label_html)
-        if len(label) < 6 or len(label) > 200:
+        if len(label) < 6 or len(label) > 200 or GENERIC_NAV_LABEL_RE.match(label):
             continue
         if not HIRING_KEYWORD_RE.search(f"{href} {label}"):
             continue
@@ -358,16 +390,64 @@ def parse_html_career_links(source: dict[str, Any], payload: bytes) -> list[dict
         if canon in seen or canon == base_canon:
             continue
         seen.add(canon)
+
+        title = label
+        employer = source["publisher"]
+        body_text = label
+        location_hint = ""
+        compensation_raw = None
+        posted_date_raw = None
+        expires_at = None
+        employment_hint = None
+        access_basis = "public_career_page_metadata"
+
+        if fetcher is not None and detail_fetched < detail_budget and (robots is None or robots.allowed(canon)):
+            detail_fetched += 1
+            if rate_limiter is not None:
+                rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
+            try:
+                detail_raw = fetcher(canon, timeout=10, attempts=2)
+            except CollectionError as error:
+                if error.status_code in {404, 410}:
+                    continue
+                detail_raw = None
+            if detail_raw:
+                detail_html = detail_raw.decode("utf-8", errors="replace")
+                detail_postings = extract_jsonld_job_postings(detail_html)
+                if detail_postings:
+                    posting = detail_postings[0]
+                    org = posting.get("hiringOrganization") or {}
+                    emp = org.get("name") if isinstance(org, dict) else str(org or "")
+                    title = str(posting.get("title") or label)
+                    employer = str(emp or employer)
+                    body_text = str(posting.get("description") or label)
+                    location_hint = format_jsonld_location(posting.get("jobLocation"))
+                    compensation_raw = format_jsonld_salary(posting.get("baseSalary"))
+                    posted_date_raw = posting.get("datePosted")
+                    expires_at = parse_iso_date(posting.get("validThrough"))
+                    employment_hint = str(posting.get("employmentType") or "") or None
+                    access_basis = "public_jsonld_metadata"
+                else:
+                    _, desc, body = extract_html_meta(detail_html)
+                    combined_detail = f"{desc} {body}".strip()
+                    if combined_detail:
+                        body_text = combined_detail
+
         listings.append(
             build_raw_listing(
                 source_id=source["source_id"],
                 source_channel="club_direct",
                 source_record_id=canon,
-                title=label,
-                employer=source["publisher"],
+                title=title,
+                employer=employer,
                 source_url=canon,
-                content_access_basis="public_career_page_metadata",
-                body_text=label,
+                content_access_basis=access_basis,
+                body_text=body_text,
+                location_hint=location_hint,
+                compensation_raw=compensation_raw,
+                posted_date_raw=posted_date_raw,
+                expires_at=expires_at,
+                employment_hint=employment_hint,
                 default_city=source.get("default_city"),
                 default_district=source.get("default_district"),
                 http_status=200,
@@ -378,15 +458,63 @@ def parse_html_career_links(source: dict[str, Any], payload: bytes) -> list[dict
     return listings
 
 
+def parse_career_page(source: dict[str, Any], payload: bytes) -> list[dict[str, Any]]:
+    """Parse a single-page studio hiring page (when no separate per-job URLs exist)."""
+    listings = parse_jsonld_page(source, payload)
+    if listings:
+        return listings
+
+    html_text = payload.decode("utf-8", errors="replace")
+    page_title, desc, body = extract_html_meta(html_text)
+    combined = f"{page_title} {desc} {body}".strip()
+    if not combined:
+        return []
+    if NO_VACANCY_RE.search(combined):
+        return []
+    if not ACTIVE_HIRING_PAGE_RE.search(combined):
+        return []
+
+    # Clean brand suffix from HTML <title> (e.g., "Pilates Instructor Jobs in Vienna | Aware Pilates")
+    clean_title = re.split(r"\s*[|–—]\s*", page_title)[0].strip() if page_title else ""
+    if not clean_title or GENERIC_NAV_LABEL_RE.match(clean_title):
+        h1_match = re.search(r"<h1[^>]*>(.*?)</h1>", html_text, re.DOTALL | re.IGNORECASE)
+        clean_title = sanitize_text(h1_match.group(1)) if h1_match else source["name"]
+    clean_title = clean_title[:300] or source["name"]
+
+    canon = canonicalize_url(source["endpoint_url"], allowed_domains=source["allowed_domains"])
+    body_excerpt = f"{desc} {body}".strip() if desc and desc not in body[: len(desc) + 40] else (body or desc)
+    return [
+        build_raw_listing(
+            source_id=source["source_id"],
+            source_channel="club_direct",
+            source_record_id=canon,
+            title=clean_title,
+            employer=source["publisher"],
+            source_url=canon,
+            content_access_basis="public_career_page_metadata",
+            body_text=body_excerpt,
+            default_city=source.get("default_city"),
+            default_district=source.get("default_district"),
+            http_status=200,
+        )
+    ]
+
+
 def collect_clubs(
     sources_path: Path = DEFAULT_CLUBS_SOURCES,
     *,
     fetcher: Fetcher = fetch_bytes,
     robots: RobotsCache | None = None,
+    rate_limiter: RateLimiter | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     registry = json.loads(sources_path.read_text(encoding="utf-8"))
     validate_against_schema(registry, "jobs/schemas/source-registry.schema.json")
     robots_cache = robots or RobotsCache(fetcher)
+    limiter = (
+        rate_limiter
+        if rate_limiter is not None
+        else (RateLimiter(max_wait_seconds=1.5) if fetcher is fetch_bytes else None)
+    )
 
     all_listings: list[dict[str, Any]] = []
     source_results: list[dict[str, Any]] = []
@@ -397,8 +525,10 @@ def collect_clubs(
         adapter = source["adapter_type"]
         url = source["endpoint_url"]
         try:
-            if adapter in {"html_links", "jsonld_page"} and not robots_cache.allowed(url):
+            if adapter in {"html_links", "jsonld_page", "career_page"} and not robots_cache.allowed(url):
                 raise CollectionError("blocked by robots.txt", status_code=403)
+            if limiter is not None:
+                limiter.wait(sid, source.get("rate_limit_rpm"))
             payload = fetcher(url)
             if adapter == "personio_xml":
                 rows = parse_personio_xml(source, payload)
@@ -416,8 +546,16 @@ def collect_clubs(
                 rows = parse_wordpress_json(source, payload)
             elif adapter == "jsonld_page":
                 rows = parse_jsonld_page(source, payload)
+            elif adapter == "career_page":
+                rows = parse_career_page(source, payload)
             elif adapter == "html_links":
-                rows = parse_html_career_links(source, payload)
+                rows = parse_html_career_links(
+                    source,
+                    payload,
+                    fetcher=fetcher,
+                    robots=robots_cache,
+                    rate_limiter=limiter,
+                )
             else:
                 raise CollectionError(f"unsupported club adapter: {adapter}")
             all_listings.extend(rows)
