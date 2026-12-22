@@ -32,6 +32,12 @@ GERMAN_BOILERPLATE_RE = re.compile(
     re.IGNORECASE,
 )
 
+NO_VACANCY_GERMAN_RE = re.compile(
+    r"\b(keine\s+offenen\s+stellen|derzeit\s+(?:sind\s+.*?)?(?:keine\s+offenen|alle\s+stellen\s+besetzt)|"
+    r"aktuell\s+keine\s+offenen\s+stellen)\b",
+    re.IGNORECASE,
+)
+
 MANDATORY_GERMAN_RE = re.compile(
     r"(?<!no\s)(?<!not\s)(?<!without\s)\b("
     r"fluent\s+(?:in\s+)?german|fluency\s+in\s+german|"
@@ -42,7 +48,9 @@ MANDATORY_GERMAN_RE = re.compile(
     r"native\s+german|german\s+at\s+native|c1\s+german|c2\s+german|b2\s+german\s+required|"
     r"german\s+(?:level\s+)?(?:c1|c2|b2\+?)\s*(?:required|mandatory|needed|essential)?|"
     r"must\s+speak\s+german|proficiency\s+in\s+german|"
-    r"sehr\s+gute\s+deutschkenntnisse|gute\s+deutschkenntnisse\s+(?:erforderlich|vorausgesetzt)|"
+    r"sehr\s+gute\s+deutschkenntnisse|gute\s+deutschkenntnisse\s+(?:erforderlich|vorausgesetzt|in\s+wort\s+und\s+schrift)|"
+    r"deutschkenntnisse\s+in\s+wort\s+und\s+schrift|deutsch\s+in\s+wort\s+und\s+schrift|"
+    r"perfekte[ns]?\s+deutsch|verhandlungssichere[ns]?\s+deutsch|"
     r"deutsch\s+auf\s+muttersprachenniveau|deutschkenntnisse\s+erforderlich|"
     r"fließend\w*\s+deutsch|fliessend\w*\s+deutsch|deutsch\s+(?:c1|c2|b2)|"
     r"deutsch\s+vorausgesetzt)\b",
@@ -90,6 +98,7 @@ class LanguageResult:
     confidence: float
     reason: str
     tags: tuple[str, ...] = ()
+    language_detected: str = "en"
 
 
 def _language_counts(text: str) -> tuple[int, int]:
@@ -99,13 +108,56 @@ def _language_counts(text: str) -> tuple[int, int]:
     return en_hits, de_hits
 
 
+def _german_ad_result(
+    combined: str,
+    *,
+    allow_german_without_requirement: bool,
+    reject_reason: str,
+    reject_confidence: float,
+) -> LanguageResult:
+    if not allow_german_without_requirement:
+        return LanguageResult(False, "required", "pass", reject_confidence, reject_reason, (), "de")
+    if NO_VACANCY_GERMAN_RE.search(combined):
+        return LanguageResult(False, "unknown", "pass", 0.95, "german_no_open_vacancies", (), "de")
+    if NO_GERMAN_REQUIRED_RE.search(combined):
+        return LanguageResult(
+            True,
+            "none",
+            "pass",
+            0.9,
+            "german_ad_no_german_required",
+            ("german_ad", "no_german_required"),
+            "de",
+        )
+    if GERMAN_OPTIONAL_RE.search(combined):
+        return LanguageResult(
+            True,
+            "optional",
+            "pass",
+            0.88,
+            "german_ad_german_optional",
+            ("german_ad", "german_optional"),
+            "de",
+        )
+    return LanguageResult(
+        True,
+        "unknown",
+        "unclear",
+        0.85,
+        "german_ad_no_mandatory_german",
+        ("german_ad", "no_mandatory_german_stated"),
+        "de",
+    )
+
+
 def evaluate_language(
     title: str,
     body_text: str = "",
     *,
     declared_language: str | None = None,
+    allow_german_without_requirement: bool = False,
 ) -> LanguageResult:
-    """Enforce English-only postings and reject hidden mandatory-German requirements."""
+    """Enforce no-mandatory-German gate and classify ad language ('en' vs 'de')."""
     clean_title = (title or "").strip()
     clean_body = (body_text or "").strip()
     combined = f"{clean_title}\n{clean_body}".strip()
@@ -113,31 +165,74 @@ def evaluate_language(
     if not combined:
         return LanguageResult(False, "unknown", "unclear", 0.0, "empty_text")
 
-    if declared_language and declared_language.lower().startswith("de"):
-        return LanguageResult(False, "required", "pass", 0.95, "declared_language_de")
-
     scrubbed_for_mandatory = NEGATED_GERMAN_RE.sub(" ", combined)
     if MANDATORY_GERMAN_RE.search(scrubbed_for_mandatory):
         return LanguageResult(False, "required", "pass", 0.96, "mandatory_german_clause")
 
-    # Check body independently so English-titled ads with German bodies are caught.
+    if declared_language and declared_language.lower().startswith("de"):
+        return _german_ad_result(
+            combined,
+            allow_german_without_requirement=allow_german_without_requirement,
+            reject_reason="declared_language_de",
+            reject_confidence=0.95,
+        )
+
+    # Check body independently so English-titled ads with German bodies are accurately classified.
     if len(clean_body) >= 50:
         body_en, body_de = _language_counts(clean_body)
         if GERMAN_BOILERPLATE_RE.search(clean_body):
-            return LanguageResult(False, "required", "pass", 0.94, "german_body_boilerplate")
+            return _german_ad_result(
+                combined,
+                allow_german_without_requirement=allow_german_without_requirement,
+                reject_reason="german_body_boilerplate",
+                reject_confidence=0.94,
+            )
         if body_de >= 4 and body_de >= body_en * 0.7:
-            return LanguageResult(False, "required", "pass", 0.90, "german_body_dominant")
+            return _german_ad_result(
+                combined,
+                allow_german_without_requirement=allow_german_without_requirement,
+                reject_reason="german_body_dominant",
+                reject_confidence=0.90,
+            )
         if body_de >= 6 and body_en < body_de * 1.4:
-            return LanguageResult(False, "required", "pass", 0.85, "german_body_mixed")
+            return _german_ad_result(
+                combined,
+                allow_german_without_requirement=allow_german_without_requirement,
+                reject_reason="german_body_mixed",
+                reject_confidence=0.85,
+            )
 
     if GERMAN_BOILERPLATE_RE.search(clean_title):
-        return LanguageResult(False, "required", "pass", 0.92, "german_title_boilerplate")
+        return _german_ad_result(
+            combined,
+            allow_german_without_requirement=allow_german_without_requirement,
+            reject_reason="german_title_boilerplate",
+            reject_confidence=0.92,
+        )
 
     en_hits, de_hits = _language_counts(combined)
     if de_hits >= 2 and de_hits > en_hits:
-        return LanguageResult(False, "required", "pass", 0.88, "german_dominant")
+        return _german_ad_result(
+            combined,
+            allow_german_without_requirement=allow_german_without_requirement,
+            reject_reason="german_dominant",
+            reject_confidence=0.88,
+        )
     if MWD_RE.search(clean_title) and en_hits <= 2 and de_hits >= 1:
-        return LanguageResult(False, "required", "pass", 0.82, "german_mwd_listing")
+        return _german_ad_result(
+            combined,
+            allow_german_without_requirement=allow_german_without_requirement,
+            reject_reason="german_mwd_listing",
+            reject_confidence=0.82,
+        )
+    if allow_german_without_requirement and (de_hits >= 1 or GERMAN_GENDER_SUFFIX_RE.search(clean_title)):
+        if de_hits >= en_hits or GERMAN_GENDER_SUFFIX_RE.search(clean_title):
+            return _german_ad_result(
+                combined,
+                allow_german_without_requirement=True,
+                reject_reason="german_short_listing",
+                reject_confidence=0.80,
+            )
 
     if NO_GERMAN_REQUIRED_RE.search(combined):
         return LanguageResult(
@@ -147,6 +242,7 @@ def evaluate_language(
             0.97,
             "explicit_no_german_required",
             ("english_primary", "no_german_required", "english_verified"),
+            "en",
         )
     if GERMAN_OPTIONAL_RE.search(combined):
         return LanguageResult(
@@ -156,6 +252,7 @@ def evaluate_language(
             0.93,
             "german_explicitly_optional",
             ("english_primary", "german_optional", "english_verified"),
+            "en",
         )
 
     if len(clean_body) >= 80 and en_hits >= 5 and de_hits <= 1:
@@ -166,6 +263,7 @@ def evaluate_language(
             0.9,
             "english_body_verified",
             ("english_primary", "english_verified"),
+            "en",
         )
 
     if en_hits >= 2 and de_hits == 0:
@@ -176,6 +274,7 @@ def evaluate_language(
             0.72,
             "english_headline_no_german_clause",
             ("english_primary",),
+            "en",
         )
 
     # Short purely-fitness English title with zero German markers (e.g., "Personal Trainer")
@@ -192,6 +291,7 @@ def evaluate_language(
             0.64,
             "short_english_title_ambiguous",
             ("english_primary",),
+            "en",
         )
 
     return LanguageResult(False, "unknown", "unclear", 0.4, "insufficient_english_signal")

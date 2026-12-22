@@ -65,13 +65,32 @@ def _cand(url: str, employer: str, title: str, channel: str, *, days_ago: int = 
 
 class TestFiltersAndDedupe(unittest.TestCase):
     def test_language_gate_catches_english_title_with_german_body(self) -> None:
-        # Real-world case from RYSE Movement probe!
-        res = evaluate_language(
+        # Strict English-only mode rejects German body; two-tier mode accepts with language_detected='de' if no mandatory German clause.
+        strict = evaluate_language(
             "WE ARE HIRING: PILATES MAT AND FITNESS TRAINER",
             "Du bist Pilates Matte oder Fitness Trainer/in, suchst nach einer neuen Herausforderung in einem hilfsbereiten Team? Voraussetzungen: 1 Jahr Studioerfahrung, verlässlich, pünktlich.",
+            allow_german_without_requirement=False,
         )
-        self.assertFalse(res.eligible)
-        self.assertEqual(res.german_requirement, "required")
+        self.assertFalse(strict.eligible)
+        self.assertEqual(strict.german_requirement, "required")
+
+        two_tier = evaluate_language(
+            "WE ARE HIRING: PILATES MAT AND FITNESS TRAINER",
+            "Du bist Pilates Matte oder Fitness Trainer/in, suchst nach einer neuen Herausforderung in einem hilfsbereiten Team? Voraussetzungen: 1 Jahr Studioerfahrung, verlässlich, pünktlich.",
+            allow_german_without_requirement=True,
+        )
+        self.assertTrue(two_tier.eligible)
+        self.assertEqual(two_tier.language_detected, "de")
+        self.assertEqual(two_tier.german_requirement, "unknown")
+
+        # Mandatory German in a German ad is STILL hard-rejected even in two-tier mode!
+        mandatory_de = evaluate_language(
+            "Personal Trainer",
+            "Virgin Active kommt nach Wien! Anforderungen: Sehr gute Deutschkenntnisse, gute Englischkenntnisse.",
+            allow_german_without_requirement=True,
+        )
+        self.assertFalse(mandatory_de.eligible)
+        self.assertEqual(mandatory_de.german_requirement, "required")
 
     def test_language_gate_blocks_hidden_mandatory_german(self) -> None:
         for body in (

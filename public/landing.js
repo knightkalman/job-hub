@@ -118,13 +118,18 @@ async function loadHomePreviews() {
               <div><a href="./clubs/">Browse tracked Vienna clubs &amp; boards →</a></div>
             </div>`;
         } else {
-          jobsContainer.innerHTML = items
+          const ordered = [...items].sort((a, b) => {
+            const aEn = (a.language_detected || "en") === "en" ? 0 : 1;
+            const bEn = (b.language_detected || "en") === "en" ? 0 : 1;
+            return aEn - bEn;
+          });
+          jobsContainer.innerHTML = ordered
             .slice(0, 5)
             .map(
               (item) => `
             <a class="live-item" href="${escapeHtml(safeUrl(item.source_url))}" target="_blank" rel="noopener noreferrer">
               <div class="live-item-meta">
-                <span>${escapeHtml(CATEGORY_LABELS[item.role_category] || item.role_category || "Fitness")}</span>
+                <span>${escapeHtml(CATEGORY_LABELS[item.role_category] || item.role_category || "Fitness")} · ${item.language_detected === "de" ? "DE ad" : "EN"}</span>
                 <span>${escapeHtml(item.vienna_district ? `${item.vienna_district} Vienna` : item.posted_date_raw || item.posted_date || "Vienna")}</span>
               </div>
               <p class="live-item-title">${escapeHtml(item.title)}</p>

@@ -53,7 +53,7 @@ class TestPublisherAndPipeline(unittest.TestCase):
                 content_access_basis="public_api_metadata",
                 body_text="Teach corporate English in 1010 Vienna.",
             ),
-            # English title, German body
+            # English title, German body (without mandatory German clause -> accepted as language_detected='de' in default mode)
             build_raw_listing(
                 source_id="ryse_movement_wp",
                 source_channel="club_direct",
@@ -62,7 +62,18 @@ class TestPublisherAndPipeline(unittest.TestCase):
                 employer="RYSE Movement",
                 source_url="https://www.ryse-movement.com/hiring-de",
                 content_access_basis="public_career_page_metadata",
-                body_text="Du bist Pilates Matte Trainer/in und suchst eine neue Herausforderung? Voraussetzungen: 1 Jahr Studioerfahrung und verlässlich.",
+                body_text="Du bist Pilates Matte Trainer/in in 1010 Wien und suchst eine neue Herausforderung? Voraussetzungen: 1 Jahr Studioerfahrung und verlässlich.",
+            ),
+            # Mandatory German clause (always rejected)
+            build_raw_listing(
+                source_id="adzuna_at",
+                source_channel="job_board",
+                source_record_id="adz-de-req",
+                title="Personal Trainer Wien",
+                employer="Strict Gym",
+                source_url="https://www.adzuna.at/jobs/de-req",
+                content_access_basis="public_api_metadata",
+                body_text="Wir suchen einen Personal Trainer in Wien. Sehr gute Deutschkenntnisse erforderlich.",
             ),
             # US Vienna false positive
             build_raw_listing(
@@ -104,17 +115,43 @@ class TestPublisherAndPipeline(unittest.TestCase):
             )
             assert feed is not None
             validate_against_schema(feed, "jobs/schemas/public-feed.schema.json")
-            self.assertEqual(len(feed["items"]), 1)
-            item = feed["items"][0]
+            self.assertEqual(len(feed["items"]), 2)
+            by_url = {it["source_url"]: it for it in feed["items"]}
+            item = by_url["https://www.holmesplace.at/en/career/pt-1"]
             self.assertEqual(item["source_channel"], "club_direct")
-            self.assertEqual(item["source_url"], "https://www.holmesplace.at/en/career/pt-1")
+            self.assertEqual(item["language_detected"], "en")
             self.assertEqual(len(item["alternate_urls"]), 1)
-            self.assertEqual(feed["channel_counts"]["club_direct"], 1)
+            self.assertEqual(by_url["https://www.ryse-movement.com/hiring-de"]["language_detected"], "de")
+            self.assertEqual(feed["channel_counts"]["club_direct"], 2)
+
+            # Strict english_only=True excludes German-body RYSE ad
+            _, strict_feed = run_pipeline(
+                mode="core",
+                state_path=tpath / "strict_state.json",
+                output_path=tpath / "strict_jobs.json",
+                takedown_path=takedown,
+                run_id="test-strict",
+                do_publish=True,
+                english_only=True,
+                now=NOW,
+                collectors={
+                    "mock": lambda: (
+                        raw_items,
+                        [
+                            {"source_id": "holmes_place_vienna_en", "channel": "club_direct", "status": "success", "fetched": 2},
+                            {"source_id": "adzuna_at", "channel": "job_board", "status": "success", "fetched": 4},
+                        ],
+                    )
+                },
+            )
+            assert strict_feed is not None
+            self.assertEqual(len(strict_feed["items"]), 1)
 
             # Verify takedown removes item on re-publish
             takedown.write_text(json.dumps({"schema_version": 1, "blocked_item_ids": [stable_id(item["source_url"])], "blocked_urls": []}))
             feed2 = publish(state_path=state_path, output_path=out_path, takedown_path=takedown, generated_at=NOW)
-            self.assertEqual(feed2["items"], [])
+            self.assertEqual(len(feed2["items"]), 1)
+            self.assertNotIn(item["source_url"], [x["source_url"] for x in feed2["items"]])
 
     def test_total_failure_refuses_to_overwrite_public_feed(self) -> None:
         with TemporaryDirectory() as tmp:

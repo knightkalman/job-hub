@@ -129,6 +129,24 @@
       "tags": ["climbing", "sports_coaching", "fitness"]
     },
     {
+      "id": "fitnesstrainerjob-at",
+      "name": "FitnesstrainerJob.at (PFA)",
+      "type": "job_board",
+      "district": "Vienna / Austria",
+      "url": "https://fitnesstrainerjob.at/",
+      "note": "Dedicated Austrian fitness, personal trainer, Pilates, HYROX, and group-instructor job board operated by PFA Personal Fitness Academy.",
+      "tags": ["job_board", "personal_training", "pilates", "hyrox"]
+    },
+    {
+      "id": "englishjobsearch-at",
+      "name": "English JobSearch Austria",
+      "type": "job_board",
+      "district": "Vienna / Austria",
+      "url": "https://englishjobsearch.at/in/wien",
+      "note": "Dedicated Austrian job search engine indexing roles with no German required across Vienna.",
+      "tags": ["job_board", "english_only", "vienna"]
+    },
+    {
       "id": "karriere-at",
       "name": "karriere.at",
       "type": "job_board",

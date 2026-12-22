@@ -34,7 +34,7 @@ from jobs.schema_utils import validate_against_schema
 DEFAULT_BOARDS_SOURCES = ROOT / "jobs" / "sources_boards.json"
 
 FITNESS_LINK_KEYWORDS = re.compile(
-    r"(trainer|fitness|coach|pilates|yoga|crossfit|hyrox|gym|wellness|studio|sport|cycling|barre|instructor|swim|boxing)",
+    r"(trainer|fitness|coach|pilates|yoga|crossfit|hyrox|gym|wellness|studio|sport|cycling|barre|instructor|swim|boxing|kursleiter|betreuer|groupfit|aqua)",
     re.IGNORECASE,
 )
 SITEMAP_NON_FITNESS_SLUG_RE = re.compile(
@@ -501,13 +501,75 @@ def fetch_board_page(
     return listings
 
 
+def fetch_englishjobsearch_at(
+    source: dict[str, Any],
+    *,
+    now: datetime,
+    fetcher: Fetcher,
+    robots: RobotsCache,
+    rate_limiter: RateLimiter | None = None,
+) -> list[dict[str, Any]]:
+    """Query englishjobsearch.at (no-German Austria board) for Vienna fitness roles."""
+    base = (source["endpoint_url"] or "https://englishjobsearch.at/search").rstrip("/")
+    if not robots.allowed(base):
+        raise CollectionError("blocked by robots.txt", status_code=403)
+    queries = _select_queries(
+        source.get("queries", ["personal trainer in Vienna", "pilates in Vienna", "yoga in Vienna"]),
+        source.get("max_queries_per_run", 6),
+        now,
+    )
+    listings: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    for query in queries:
+        if rate_limiter is not None:
+            rate_limiter.wait(source["source_id"], source.get("rate_limit_rpm"))
+        search_url = f"{base}?{urllib.parse.urlencode({'q': query})}"
+        raw = fetcher(search_url)
+        html_text = raw.decode("utf-8", errors="replace")
+        for href, label_html in re.findall(
+            r'<a[^>]+href=["\']([^"\']*(?:/clickout|/job/)[^"\']*)["\'][^>]*>(.*?)</a>',
+            html_text,
+            re.DOTALL | re.IGNORECASE,
+        ):
+            title = sanitize_text(label_html)
+            if len(title) < 5 or len(title) > 200 or GENERIC_NAV_LABEL_RE.match(title):
+                continue
+            if not FITNESS_LINK_KEYWORDS.search(title):
+                continue
+            abs_url = urllib.parse.urljoin(base, href)
+            try:
+                canon = canonicalize_url(abs_url, allowed_domains=source["allowed_domains"])
+            except CollectionError:
+                continue
+            if canon in seen_urls:
+                continue
+            seen_urls.add(canon)
+            listings.append(
+                build_raw_listing(
+                    source_id=source["source_id"],
+                    source_channel="job_board",
+                    source_record_id=canon,
+                    title=title,
+                    employer=source["publisher"],
+                    source_url=canon,
+                    content_access_basis="public_career_page_metadata",
+                    body_text=f"{title} — English-speaking role in Vienna, no German required.",
+                    location_hint="Vienna",
+                    declared_language="en",
+                    default_city="Vienna",
+                    http_status=200,
+                )
+            )
+    return listings
+
+
 def fetch_sitemap_jobs(
     source: dict[str, Any],
     *,
     fetcher: Fetcher,
     robots: RobotsCache,
     rate_limiter: RateLimiter | None = None,
-    max_detail_fetches: int = 15,
+    max_detail_fetches: int = 25,
 ) -> list[dict[str, Any]]:
     """Sweep a board's XML job sitemap for fitness-related URLs and verify detail pages."""
     url = source["endpoint_url"]
@@ -647,6 +709,10 @@ def collect_job_boards(
                 rows = fetch_serpapi_google_jobs(source, env=runtime_env, fetcher=fetcher, now=run_time, rate_limiter=limiter)
             elif adapter == "arbeitnow_api":
                 rows = fetch_arbeitnow(source, fetcher=fetcher)
+            elif adapter == "englishjobsearch_at":
+                rows = fetch_englishjobsearch_at(
+                    source, now=run_time, fetcher=fetcher, robots=robots_cache, rate_limiter=limiter
+                )
             elif adapter == "rss_atom":
                 rows = fetch_rss_atom(source, fetcher=fetcher, channel="job_board")
             elif adapter == "sitemap_xml":

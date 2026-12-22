@@ -127,7 +127,7 @@
               "unknown"
             ]
           },
-          "language_detected": { "const": "en" },
+          "language_detected": { "enum": ["en", "de"] },
           "german_requirement": { "enum": ["none", "optional", "unknown"] },
           "role_category": {
             "enum": [

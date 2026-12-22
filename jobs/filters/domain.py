@@ -14,49 +14,57 @@ NON_FITNESS_BLOCK_RE = re.compile(
     r"agile\s+coach|scrum\s+master|devops|technical\s+trainer|"
     r"ai\s+trainer|llm\s+trainer|rlhf|data\s+annotat\w*|"
     r"dog\s+trainer|hundetrainer|horse\s+trainer|equine\s+trainer|"
-    r"driving\s+instructor|fahrschule|flight\s+instructor|pilot\s+trainer"
+    r"driving\s+instructor|fahrschule|flight\s+instructor|pilot\s+trainer|"
+    r"reinigungskraft|cleaning\s+staff|social\s+media\s+manager|performance\s+marketing|"
+    r"personalverrechn\w*|personalberatung|payroll|buchhaltung|software\s+engineer|"
+    r"qa\s+engineer|data\s+engineer|sports\s+rights\s+accountant|video\s+producer|"
+    r"initiativbewerbung|faktencheck|job-faktencheck"
     r")\b",
     re.IGNORECASE,
 )
 
 POSITIVE_FITNESS_RE = re.compile(
     r"\b("
-    r"personal\s+trainer|fitness\s+trainer|fitness\s+coach|fitness\s+instructor|"
-    r"pilates|reformer|yoga|crossfit|hyrox|hiit|bootcamp|spinning|cycling\s+instructor|"
+    r"personal\s+trainer\w*|personal\s+training|fitness\s+trainer\w*|fitnesstrainer\w*|"
+    r"fitnessbetreuer\w*|fitness\s+coach|fitness\s+instructor|floortrainer\w*|"
+    r"pilates\w*|reformer|yoga\w*|crossfit|hyrox|hiit|bootcamp|spinning|cycling\s+instructor|"
     r"barre|strength\s+(?:and|&)\s+conditioning|kettlebell|calisthenics|olympic\s+lifting|"
-    r"gym\s+trainer|gym\s+instructor|gym\s+floor|group\s+fitness|group\s+exercise|"
-    r"aqua\s+fitness|swimming\s+coach|swim\s+instructor|running\s+coach|triathlon\s+coach|"
-    r"climbing\s+coach|boulder\w*\s*trainer|boxing\s+coach|kickboxing|mobility\s+coach|"
-    r"movement\s+coach|wellness\s+coach|spa\s+(?:and|&)\s+fitness|studio\s+manager|"
-    r"studio\s+host|club\s+host|functional\s+trainer|functional\s+fitness|"
-    r"athletic\s+(?:performance\s+)?coach|dance\s+fitness|zumba|breathwork|health\s+club"
+    r"gym\s+trainer\w*|gym\s+instructor|gym\s+floor|group\s+fitness|groupfitness\w*|groupfitnerss\w*|"
+    r"group\s+trainer\w*|group\s+exercise|gruppentraining\w*|"
+    r"aqua\s*fitness\w*|swimming\s+coach|swim\s+instructor|schwimmtrainer\w*|"
+    r"running\s+coach|triathlon\s+coach|climbing\s+coach|boulder\w*trainer\w*|klettertrainer\w*|"
+    r"boxing\s+coach|kickboxing|mobility\s+coach|movement\s+coach|wellness\s+coach|"
+    r"spa\s+(?:and|&)\s+fitness|studio\s+manager|studio\s+host|club\s+host|"
+    r"front\s+office\s*/\s*rezeption|functional\s+trainer|functional\s+fitness|"
+    r"athletic\s+(?:performance\s+)?coach|dance\s+fitness|zumba|breathwork|health\s+club|"
+    r"gesunder\s+rücken|rückenfit|sporttrainer\w*|trainer(?::in|\*in|/in)\s+im\s+angestellten"
     r")\b",
     re.IGNORECASE,
 )
 
 CATEGORY_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("club_wellness", re.compile(r"\b(studio\s+host|club\s+host|studio\s+manager|member\s+experience|front\s+desk|reception)\b", re.I)),
-    ("pilates_yoga", re.compile(r"\b(pilates|reformer|yoga|vinyasa|hatha|yin|ashtanga|breathwork|mobility)\b", re.I)),
+    ("club_wellness", re.compile(r"\b(studio\s+host|club\s+host|studio\s+manager|member\s+experience|front\s+desk|front\s+office|rezeption|fitnessbetreuer\w*)\b", re.I)),
+    ("pilates_yoga", re.compile(r"\b(pilates\w*|reformer|yoga\w*|vinyasa|hatha|yin|ashtanga|breathwork|mobility)\b", re.I)),
     ("crossfit_functional", re.compile(r"\b(crossfit|hyrox|kettlebell|calisthenics|olympic\s+lifting|functional\s+(?:fitness|trainer|coach))\b", re.I)),
-    ("personal_training", re.compile(r"\b(personal\s+trainer|1[:\-]1\s+(?:pt|coach|trainer)|private\s+(?:fitness\s+)?coach|pt\s+(?:role|space|coach))\b", re.I)),
-    ("group_studio", re.compile(r"\b(group\s+fitness|group\s+exercise|hiit|bootcamp|cycling\s+instructor|spinning|barre|zumba|dance\s+fitness|aqua\s+fitness)\b", re.I)),
-    ("sports_coaching", re.compile(r"\b(strength\s+(?:and|&)\s+conditioning|athletic\s+(?:performance\s+)?coach|swimming|swim\s+instructor|running\s+coach|triathlon|climbing|boulder\w*|boxing|kickboxing|martial\s+arts|course\s+leader)\b", re.I)),
-    ("club_wellness", re.compile(r"\b(gym\s+floor|wellness|spa\s+(?:and|&)\s+fitness|health\s+club)\b", re.I)),
+    ("personal_training", re.compile(r"\b(personal\s+trainer\w*|personal\s+training|1[:\-]1\s+(?:pt|coach|trainer)|private\s+(?:fitness\s+)?coach|pt\s+(?:role|space|coach))\b", re.I)),
+    ("group_studio", re.compile(r"\b(group\s+fitness|groupfitness\w*|groupfitnerss\w*|group\s+trainer\w*|group\s+exercise|gruppentraining\w*|hiit|bootcamp|cycling\s+instructor|spinning|barre|zumba|dance\s+fitness|aqua\s*fitness\w*|gesunder\s+rücken)\b", re.I)),
+    ("sports_coaching", re.compile(r"\b(strength\s+(?:and|&)\s+conditioning|athletic\s+(?:performance\s+)?coach|swimming|swim\s+instructor|schwimmtrainer\w*|running\s+coach|triathlon|climbing|boulder\w*|boxing|kickboxing|martial\s+arts|course\s+leader|kursleiter\w*|sporttrainer\w*)\b", re.I)),
+    ("club_wellness", re.compile(r"\b(gym\s+trainer\w*|gym\s+floor|floortrainer\w*|fitnesstrainer\w*|wellness|spa\s+(?:and|&)\s+fitness|health\s+club)\b", re.I)),
 )
 
 TAG_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("reformer_pilates", re.compile(r"\breformer\b", re.I)),
-    ("pilates", re.compile(r"\bpilates\b", re.I)),
-    ("yoga", re.compile(r"\byoga\b", re.I)),
-    ("personal_training", re.compile(r"\b(personal\s+trainer|1[:\-]1\s+pt)\b", re.I)),
-    ("group_fitness", re.compile(r"\b(group\s+fitness|hiit|bootcamp|group\s+class)\b", re.I)),
+    ("pilates", re.compile(r"\bpilates\w*\b", re.I)),
+    ("yoga", re.compile(r"\byoga\w*\b", re.I)),
+    ("personal_training", re.compile(r"\b(personal\s+trainer\w*|personal\s+training|1[:\-]1\s+pt)\b", re.I)),
+    ("group_fitness", re.compile(r"\b(group\s+fitness|groupfitness\w*|group\s+trainer\w*|gruppentraining\w*|hiit|bootcamp|group\s+class|aqua\s*fitness\w*)\b", re.I)),
     ("crossfit", re.compile(r"\bcrossfit\b", re.I)),
     ("hyrox", re.compile(r"\bhyrox\b", re.I)),
     ("barre", re.compile(r"\bbarre\b", re.I)),
     ("cycling", re.compile(r"\b(cycling|spinning)\b", re.I)),
-    ("swimming", re.compile(r"\b(swimming|swim\s+instructor|aqua\s+fitness)\b", re.I)),
+    ("swimming", re.compile(r"\b(swimming|swim\s+instructor|aqua\s*fitness\w*|schwimmtrainer\w*)\b", re.I)),
     ("strength_conditioning", re.compile(r"\b(strength\s+(?:and|&)\s+conditioning|weightlifting|kettlebell)\b", re.I)),
-    ("climbing", re.compile(r"\b(climbing|boulder\w*)\b", re.I)),
+    ("climbing", re.compile(r"\b(climbing|boulder\w*|kletter\w*)\b", re.I)),
     ("boxing", re.compile(r"\b(boxing|kickboxing)\b", re.I)),
     ("rent_a_spot", re.compile(r"\b(rent[- ]a[- ]spot|flächenmiete|flachenmiete|space\s+rental|studio\s+space\s+available)\b", re.I)),
     ("subbing", re.compile(r"\b(subbing|sub\s+needed|cover\s+needed|cover\s+teacher|vertretung)\b", re.I)),
@@ -88,7 +96,7 @@ def detect_employment_type(text: str, hint: str = "") -> str:
         return "subbing"
     if re.search(r"\b(freelance|contractor|self[- ]employed|honorarbasis|selbstständig|freier\s+dienstnehmer)\b", combined):
         return "freelance"
-    if re.search(r"\b(intern|internship|praktikum|trainee)\b", combined):
+    if re.search(r"\b(intern|internship|praktikum|trainee|lehrstelle|lehrling|apprentice)\b", combined):
         return "internship"
     if re.search(r"\b(part[- ]?time|teilzeit|geringfügig|mini[- ]?job)\b", combined):
         return "part_time"
@@ -126,9 +134,9 @@ def evaluate_domain(
     if not POSITIVE_FITNESS_RE.search(combined):
         return DomainResult(False, "club_wellness", "unknown", None, (), "no_fitness_keywords")
 
-    # Ambiguous "studio host" / "studio manager" needs fitness context in title or body.
-    if re.search(r"\b(studio\s+host|studio\s+manager|member\s+experience)\b", combined_title, re.I):
-        if not re.search(r"\b(pilates|reformer|yoga|fitness|gym|crossfit|wellness|cycling|barre|workout|club|movement)\b", combined, re.I):
+    # Ambiguous "studio host" / "studio manager" / "front office" needs fitness context in title or body.
+    if re.search(r"\b(studio\s+host|studio\s+manager|member\s+experience|front\s+office|rezeption)\b", combined_title, re.I):
+        if not re.search(r"\b(pilates|reformer|yoga|fitness|gym|crossfit|wellness|cycling|barre|workout|club|movement|john\s+harris|holmes\s+place|training)\b", combined, re.I):
             return DomainResult(False, "club_wellness", "unknown", None, (), "non_fitness_studio_role")
 
     category = "club_wellness"

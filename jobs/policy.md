@@ -4,10 +4,10 @@
 
 Every job published to `public/jobs/jobs.json` must pass all three deterministic gates:
 
-1. **English-only (`jobs/filters/language.py`)**
-   - Rejects German-only postings and **English-titled postings whose body is predominantly German** (evaluated independently on body text when `len(body) >= 50`).
-   - Blocks mandatory-German clauses (e.g., `"fluent German"`, `"German required"`, `"sehr gute Deutschkenntnisse"`, `"Deutsch C1/B2"`, `"Deutsch auf Muttersprachenniveau"`).
-   - Allows postings explicitly marked English-only (`german_requirement: "none"`), postings where German is optional (`"optional"`), and short ambiguous metadata-only candidates (`"unknown"`, flagged `german_clause_check: "unclear"`).
+1. **Language & No-Mandatory-German Gate (`jobs/filters/language.py`)**
+   - Always hard-blocks mandatory-German clauses (e.g., `"fluent German"`, `"German required"`, `"sehr gute Deutschkenntnisse"`, `"Deutsch C1/B2"`, `"Deutsch in Wort und Schrift"`, `"Deutsch auf Muttersprachenniveau"`).
+   - Accepts English-written postings (`language_detected: "en"`, `german_requirement: "none" | "optional" | "unknown"`).
+   - Also accepts German-written Vienna fitness postings that do **not** state a mandatory German requirement (`language_detected: "de"`, `german_requirement: "optional" | "unknown"`, tagged `german_ad`), clearly badged in `/jobs/` alongside a one-click **"English only"** filter toggle. Strict English-only collection remains available via `--english-only`.
 2. **Vienna, Austria only (`jobs/filters/location.py`)**
    - Requires a match on `Vienna`, `Wien`, postal codes `1010`–`1230`, or one of Vienna's 23 districts (`Innere Stadt` through `Liesing`).
    - Rejects US cities (`Vienna, VA`, `Vienna, Virginia`, `Vienna, WV/OH/GA/IL/ME`, `22180–22182`, `Fairfax County`).

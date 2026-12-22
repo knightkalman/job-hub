@@ -53,8 +53,9 @@ def filter_raw_listing(
     run_id: str,
     takedown_ids: set[str],
     takedown_urls: set[str],
+    allow_german_without_requirement: bool = True,
 ) -> tuple[dict[str, Any] | None, str]:
-    """Pass a raw listing through URL, takedown, PII, English, Vienna, and Fitness gates."""
+    """Pass a raw listing through URL, takedown, PII, Language, Vienna, and Fitness gates."""
     try:
         canon_url = canonicalize_url(raw["source_url"])
     except CollectionError as error:
@@ -71,7 +72,10 @@ def filter_raw_listing(
         return None, "empty_title"
 
     lang = evaluate_language(
-        title, body, declared_language=raw.get("declared_language")
+        title,
+        body,
+        declared_language=raw.get("declared_language"),
+        allow_german_without_requirement=allow_german_without_requirement,
     )
     if not lang.eligible:
         return None, f"language:{lang.reason}"
@@ -114,7 +118,7 @@ def filter_raw_listing(
         "vienna_district": loc.vienna_district,
         "work_mode": loc.work_mode,
         "employment_type": dom.employment_type,
-        "language_detected": "en",
+        "language_detected": lang.language_detected,
         "language_confidence": round(lang.confidence, 3),
         "german_requirement": lang.german_requirement,
         "role_category": dom.role_category,
@@ -225,6 +229,7 @@ def run_pipeline(
     run_id: str,
     do_enrich: bool = False,
     do_publish: bool = False,
+    english_only: bool = False,
     heartbeat_hours: float | None = None,
     max_enrich: int = 25,
     audit_path: Path | None = None,
@@ -273,6 +278,7 @@ def run_pipeline(
             run_id=run_id,
             takedown_ids=takedown_ids,
             takedown_urls=takedown_urls,
+            allow_german_without_requirement=not english_only,
         )
         if candidate is None:
             rejections[outcome] = rejections.get(outcome, 0) + 1
@@ -376,6 +382,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--enrich", action="store_true")
     parser.add_argument("--publish", action="store_true")
     parser.add_argument(
+        "--english-only",
+        action="store_true",
+        help="Reject German-written postings even when no mandatory German requirement is stated.",
+    )
+    parser.add_argument(
         "--heartbeat-hours",
         type=float,
         default=None,
@@ -393,6 +404,7 @@ def main(argv: list[str] | None = None) -> int:
             run_id=args.run_id,
             do_enrich=args.enrich,
             do_publish=args.publish,
+            english_only=args.english_only,
             heartbeat_hours=args.heartbeat_hours,
             max_enrich=args.max_enrich,
         )

@@ -12,6 +12,7 @@ from jobs.collectors.job_boards import (
     collect_job_boards,
     fetch_adzuna,
     fetch_arbeitnow,
+    fetch_englishjobsearch_at,
     fetch_jooble,
     fetch_rss_atom,
     fetch_serpapi_google_jobs,
@@ -210,3 +211,27 @@ class TestJobBoardsCollector(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["title"], "Reformer Pilates Instructor")
         self.assertEqual(rows[0]["posted_date_raw"], "2026-12-21")
+
+    def test_englishjobsearch_at_extracts_fitness_clickouts(self) -> None:
+        html = (
+            b'<a href="/clickout/abc123">Senior Software Engineer</a>'
+            b'<a href="/clickout/fit999">Reformer Pilates Instructor</a>'
+        )
+
+        def fake_fetch(url: str, **kw) -> bytes:
+            if url.endswith("/robots.txt"):
+                return b"User-agent: *\nAllow: /\n"
+            return html
+
+        src = {
+            "source_id": "englishjobsearch_at",
+            "publisher": "English JobSearch Austria",
+            "endpoint_url": "https://englishjobsearch.at/search",
+            "allowed_domains": ["englishjobsearch.at"],
+            "queries": ["pilates in Vienna"],
+            "max_queries_per_run": 1,
+        }
+        rows = fetch_englishjobsearch_at(src, now=NOW, fetcher=fake_fetch, robots=RobotsCache(fake_fetch))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], "Reformer Pilates Instructor")
+        self.assertEqual(rows[0]["declared_language"], "en")

@@ -33,17 +33,19 @@ const searchInput = document.querySelector("#jobs-search");
 const typeSelect = document.querySelector("#jobs-type");
 const districtSelect = document.querySelector("#jobs-district");
 const sortSelect = document.querySelector("#jobs-sort");
+const langButtons = [...document.querySelectorAll("[data-lang]")];
 const categoryButtons = [...document.querySelectorAll("[data-category]")];
 const channelButtons = [...document.querySelectorAll("[data-channel]")];
 
 const params = new URLSearchParams(window.location.search);
 let jobs = [];
 let publicationStatus = "unknown";
+let selectedLang = params.get("lang") || "all";
 let selectedCategory = params.get("category") || "all";
 let selectedChannel = params.get("channel") || "all";
 let selectedType = params.get("type") || "all";
 let selectedDistrict = params.get("district") || "all";
-let selectedSort = params.get("sort") || "posted";
+let selectedSort = params.get("sort") || "en_first";
 let searchQuery = params.get("q") || "";
 let feedError = false;
 
@@ -84,18 +86,35 @@ function displayDate(value, precision = "day", rawValue = null) {
 
 function syncUrlParams() {
   const next = new URLSearchParams();
+  if (selectedLang !== "all") next.set("lang", selectedLang);
   if (selectedCategory !== "all") next.set("category", selectedCategory);
   if (selectedChannel !== "all") next.set("channel", selectedChannel);
   if (selectedType !== "all") next.set("type", selectedType);
   if (selectedDistrict !== "all") next.set("district", selectedDistrict);
-  if (selectedSort !== "posted") next.set("sort", selectedSort);
+  if (selectedSort !== "en_first") next.set("sort", selectedSort);
   if (searchQuery.trim()) next.set("q", searchQuery.trim());
   const qs = next.toString();
   const target = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
   window.history.replaceState(null, "", target);
 }
 
+function updateLangButtonCounts() {
+  const enCount = jobs.filter((j) => (j.language_detected || "en") === "en").length;
+  const deCount = jobs.filter((j) => j.language_detected === "de").length;
+  langButtons.forEach((btn) => {
+    const val = btn.dataset.lang || "all";
+    if (val === "all") btn.textContent = `All eligible (${jobs.length})`;
+    else if (val === "en") btn.textContent = `English only (${enCount})`;
+    else if (val === "de") btn.textContent = `German ad · no DE req. (${deCount})`;
+  });
+}
+
 function syncControlStates() {
+  langButtons.forEach((btn) => {
+    const active = (btn.dataset.lang || "all") === selectedLang;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
   categoryButtons.forEach((btn) => {
     const active = (btn.dataset.category || "all") === selectedCategory;
     btn.classList.toggle("is-active", active);
@@ -175,6 +194,8 @@ function renderJobs() {
   const q = searchQuery.trim().toLowerCase();
   const visible = jobs
     .filter((item) => {
+      const itemLang = item.language_detected || "en";
+      if (selectedLang !== "all" && itemLang !== selectedLang) return false;
       if (selectedCategory !== "all" && item.role_category !== selectedCategory) return false;
       if (selectedChannel !== "all" && item.source_channel !== selectedChannel) return false;
       if (!matchesEmployment(item)) return false;
@@ -184,6 +205,11 @@ function renderJobs() {
       return hay.includes(q);
     })
     .sort((a, b) => {
+      if (selectedSort === "en_first") {
+        const aEn = (a.language_detected || "en") === "en" ? 0 : 1;
+        const bEn = (b.language_detected || "en") === "en" ? 0 : 1;
+        if (aEn !== bEn) return aEn - bEn;
+      }
       if (selectedSort === "verified") {
         return (b.last_seen_at || "").localeCompare(a.last_seen_at || "");
       }
@@ -194,7 +220,7 @@ function renderJobs() {
       return (b.last_seen_at || "").localeCompare(a.last_seen_at || "");
     });
 
-  filterStatus.textContent = `Showing ${visible.length} English fitness jobs in Vienna.`;
+  filterStatus.textContent = `Showing ${visible.length} fitness jobs in Vienna.`;
 
   if (!visible.length) {
     setFeedMessage({
@@ -213,7 +239,9 @@ function renderJobs() {
       const chLabel = CHANNEL_LABELS[item.source_channel] || item.source_channel || "Source";
       const empLabel = EMPLOYMENT_LABELS[item.employment_type] || "";
       const dateStr = displayDate(item.posted_date, item.posted_date_precision, item.posted_date_raw);
-      const tags = (item.tags || []).filter((t) => t !== "english_primary" && t !== "english_verified").slice(0, 4);
+      const tags = (item.tags || [])
+        .filter((t) => !["english_primary", "english_verified", "german_ad", "no_mandatory_german_stated"].includes(t))
+        .slice(0, 4);
       const summary = item.summary || item.snippet || "";
       const alts = Array.isArray(item.alternate_urls)
         ? item.alternate_urls
@@ -225,8 +253,10 @@ function renderJobs() {
             .filter(Boolean)
         : [];
 
-      const langBadge =
-        item.german_requirement === "optional"
+      const isGermanAd = item.language_detected === "de";
+      const langBadge = isGermanAd
+        ? `<span class="job-badge is-de">${item.german_requirement === "optional" ? "DE ad · DE opt." : "DE ad · No DE req."}</span>`
+        : item.german_requirement === "optional"
           ? `<span class="job-badge is-en">EN · DE opt.</span>`
           : item.german_requirement === "none" && item.review_state !== "needs_review"
             ? `<span class="job-badge is-en">EN · No German</span>`
@@ -306,6 +336,7 @@ async function loadJobs() {
       feedFreshness.textContent = "Pre-launch · Collectors pending setup";
     }
     renderBanners(data);
+    updateLangButtonCounts();
     jobList.setAttribute("aria-busy", "false");
     renderJobs();
   } catch (err) {
@@ -320,6 +351,14 @@ async function loadJobs() {
     });
   }
 }
+
+langButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedLang = btn.dataset.lang || "all";
+    syncControlStates();
+    renderJobs();
+  });
+});
 
 categoryButtons.forEach((btn) => {
   btn.addEventListener("click", () => {

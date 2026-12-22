@@ -30,7 +30,7 @@ from jobs.schema_utils import validate_against_schema
 DEFAULT_CLUBS_SOURCES = ROOT / "jobs" / "sources_clubs.json"
 
 HIRING_KEYWORD_RE = re.compile(
-    r"(hiring|we hire|we're hiring|join our team|career|karriere|job|trainer|coach|instructor|studio host|pilates|yoga|crossfit|wellness|fitness|boulder|kletter|kursleiter|stelle)",
+    r"(hiring|we hire|we're hiring|join our team|career|karriere|job|trainer|coach|instructor|studio host|pilates|yoga|crossfit|wellness|fitness|boulder|kletter|kursleiter|stelle|rezeption|front office|betreuer)",
     re.IGNORECASE,
 )
 GENERIC_NAV_LABEL_RE = re.compile(
@@ -391,14 +391,17 @@ def parse_html_career_links(
             continue
         seen.add(canon)
 
-        title = label
+        heading_match = re.search(r"<h[1-4][^>]*>(.*?)</h[1-4]>", label_html, re.DOTALL | re.IGNORECASE)
+        clean_label = sanitize_text(heading_match.group(1)) if heading_match else label
+        title = clean_label or label
         employer = source["publisher"]
         body_text = label
-        location_hint = ""
+        location_hint = label if heading_match else ""
         compensation_raw = None
-        posted_date_raw = None
+        date_match = re.search(r"\b(\d{2}\.\d{2}\.\d{4})\b", label)
+        posted_date_raw = date_match.group(1) if date_match else None
         expires_at = None
-        employment_hint = None
+        employment_hint = label if heading_match else None
         access_basis = "public_career_page_metadata"
 
         if fetcher is not None and detail_fetched < detail_budget and (robots is None or robots.allowed(canon)):
@@ -418,18 +421,20 @@ def parse_html_career_links(
                     posting = detail_postings[0]
                     org = posting.get("hiringOrganization") or {}
                     emp = org.get("name") if isinstance(org, dict) else str(org or "")
-                    title = str(posting.get("title") or label)
+                    title = str(posting.get("title") or title)
                     employer = str(emp or employer)
                     body_text = str(posting.get("description") or label)
-                    location_hint = format_jsonld_location(posting.get("jobLocation"))
+                    location_hint = format_jsonld_location(posting.get("jobLocation")) or location_hint
                     compensation_raw = format_jsonld_salary(posting.get("baseSalary"))
-                    posted_date_raw = posting.get("datePosted")
+                    posted_date_raw = posting.get("datePosted") or posted_date_raw
                     expires_at = parse_iso_date(posting.get("validThrough"))
-                    employment_hint = str(posting.get("employmentType") or "") or None
+                    employment_hint = str(posting.get("employmentType") or "") or employment_hint
                     access_basis = "public_jsonld_metadata"
                 else:
                     _, desc, body = extract_html_meta(detail_html)
-                    combined_detail = f"{desc} {body}".strip()
+                    # Strip leading raw URL echoed inside Prescreen/Jobbase meta descriptions
+                    clean_desc = re.sub(r"^https?://\S+\s*", "", desc or "").strip()
+                    combined_detail = f"{clean_desc} {body}".strip() if clean_desc else body.strip()
                     if combined_detail:
                         body_text = combined_detail
 

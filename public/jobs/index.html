@@ -11,9 +11,9 @@
     <title>Live Jobs — Job Hub Vienna</title>
     <link rel="icon" href="../favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="../styles.css?v=2">
-    <link rel="stylesheet" href="./jobs.css?v=3">
+    <link rel="stylesheet" href="./jobs.css?v=4">
     <script src="../header.js?v=1" defer></script>
-    <script src="./jobs.js?v=3" defer></script>
+    <script src="./jobs.js?v=4" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -61,8 +61,8 @@
         <aside class="editorial-card" aria-label="Quality standard">
           <span class="editorial-star" aria-hidden="true">◈</span>
           <p class="editorial-kicker">Quality standard</p>
-          <h2>English only.<br><em>Vienna only.</em></h2>
-          <p>Zero German-mandatory ads, zero non-fitness "English trainer" spam, zero fabricated placeholder postings.</p>
+          <h2>No mandatory German.<br><em>Vienna only.</em></h2>
+          <p>Mandatory C1/fluent-German ads and non-fitness "English trainer" spam are blocked automatically. Filter to English-only ads in one click.</p>
           <span class="editorial-index">JOB HUB VIENNA / LIVE FEED</span>
         </aside>
       </section>
@@ -76,7 +76,16 @@
           <p id="feed-freshness" class="feed-freshness">Feed status: loading listings.</p>
         </div>
 
-        <div class="filter-bar jobs-filter-bar" aria-label="Filter jobs by role, channel, and keyword">
+        <div class="filter-bar jobs-filter-bar" aria-label="Filter jobs by language, role, channel, and keyword">
+          <div class="filter-group">
+            <span class="filter-label">Language</span>
+            <div class="filter-options" role="group" aria-label="Posting language filter">
+              <button class="filter-button is-active" type="button" data-lang="all" aria-pressed="true">All eligible</button>
+              <button class="filter-button" type="button" data-lang="en" aria-pressed="false">English only</button>
+              <button class="filter-button" type="button" data-lang="de" aria-pressed="false">German ad (no DE req.)</button>
+            </div>
+          </div>
+
           <div class="filter-group">
             <span class="filter-label">Role</span>
             <div class="filter-options" role="group" aria-label="Fitness role category">
@@ -152,6 +161,7 @@
             <label class="filter-select-wrap">
               <span class="filter-label">Sort</span>
               <select id="jobs-sort" class="filter-select" aria-label="Sort job listings">
+                <option value="en_first">English first, then newest</option>
                 <option value="posted">Newest posted</option>
                 <option value="verified">Recently verified</option>
               </select>

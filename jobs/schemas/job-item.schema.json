@@ -73,7 +73,7 @@
         "unknown"
       ]
     },
-    "language_detected": { "const": "en" },
+    "language_detected": { "enum": ["en", "de"] },
     "language_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
     "german_requirement": { "enum": ["none", "optional", "unknown"] },
     "role_category": {
