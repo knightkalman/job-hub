@@ -1,12 +1,32 @@
 {
   "schema_version": 1,
   "publication_status": "metadata_roundup",
-  "generated_at": "2026-12-22T21:15:40Z",
-  "last_successful_collection": "2026-12-22T21:15:40Z",
+  "generated_at": "2026-12-22T21:28:37Z",
+  "last_successful_collection": "2026-12-22T21:28:37Z",
   "collection_status": "success",
   "sources_succeeded": 15,
   "sources_total": 15,
   "source_results": [
+    {
+      "source_id": "brave_search_vienna",
+      "channel": "search_engine",
+      "status": "skipped_unconfigured"
+    },
+    {
+      "source_id": "google_cse_vienna",
+      "channel": "search_engine",
+      "status": "skipped_unconfigured"
+    },
+    {
+      "source_id": "tavily_search_vienna",
+      "channel": "search_engine",
+      "status": "skipped_unconfigured"
+    },
+    {
+      "source_id": "serpapi_web_vienna",
+      "channel": "search_engine",
+      "status": "skipped_unconfigured"
+    },
     {
       "source_id": "adzuna_at",
       "channel": "job_board",
@@ -159,7 +179,7 @@
       "posted_date": null,
       "posted_date_precision": "unknown",
       "posted_date_raw": null,
-      "last_seen_at": "2026-12-22T21:15:40Z",
+      "last_seen_at": "2026-12-22T21:28:37Z",
       "source_url": "https://www.awarepilates.at/en/careers",
       "alternate_urls": [],
       "snippet": "Become a Reformer Pilates instructor at Aware in Vienna Mariahilf and Döbling: small groups, Allegro 2 reformers, English and German. Apply now. Careers · Reformer Pilates instructor jobs in Vienna Teach at aware We are looking for passionate Reformer Pilates instructors to join our team in 1060 and 1190. Apply now No certificate yet? Reformer Mat Beginner Classic Advanced 1060 Mariahilf 1190 Döbling German & English Small groups Reformer Mat Beginner Classic Advanced 1060 Mariahilf 1190 Döbl...",
